@@ -1,0 +1,92 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&display=swap');
+
+body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 50px 0;
+    background-color: #fdfaf3; /* 仿羊皮紙色 */
+    font-family: 'Noto Serif TC', serif;
+}
+
+#main-container {
+    display: flex;
+    flex-direction: column; /* 改為垂直排列 */
+    gap: 40px; /* 調整句子間距 */
+    padding: 30px;
+    position: relative;
+    max-width: 900px;
+}
+
+.text-group {
+    display: flex;
+    flex-wrap: wrap; /* 長句子自動換行 */
+    align-items: center;
+    justify-content: center; /* 文字置中 */
+    cursor: pointer;
+    padding: 15px;
+    border-radius: 5px;
+    transition: background-color 0.3s;
+    position: relative;
+    line-height: 2.5; /* 增加行高以容納注音 */
+}
+
+.text-group:hover {
+    background-color: #f0e8d9;
+}
+
+.char-container {
+    display: inline-flex;
+    flex-direction: column-reverse; /* 讓注音在字的上方 */
+    align-items: center;
+    margin: 0 4px; /* 調整字間距 */
+    position: relative;
+}
+
+.char {
+    font-size: 28px;
+}
+
+.pinyin {
+    font-size: 14px;
+    color: #666;
+    margin-bottom: 2px; /* 調整注音與字的距離 */
+}
+
+/* 水平連接線 */
+#main-container::before {
+    content: '';
+    position: absolute;
+    left: 40px; /* 線條的起始位置 */
+    top: 50px;
+    bottom: 50px;
+    width: 1px;
+    background-color: #8c8c8c;
+}
+
+.text-group::before {
+    content: '';
+    position: absolute;
+    left: -20px; /* 線條連接到句子的位置 */
+    top: 50%;
+    width: 20px;
+    height: 1px;
+    background-color: #8c8c8c;
+    transform: translateY(-50%);
+}
+
+/* 針對特定句子添加額外的線條 */
+.text-group[data-audio="line-1.mp3"]::after,
+.text-group[data-audio="line-3.mp3"]::after,
+.text-group[data-audio="line-7.mp3"]::after,
+.text-group[data-audio="line-9.mp3"]::after {
+    content: '';
+    position: absolute;
+    right: -20px;
+    top: 50%;
+    width: 20px;
+    height: 1px;
+    background-color: #8c8c8c;
+    transform: translateY(-50%);
+}
