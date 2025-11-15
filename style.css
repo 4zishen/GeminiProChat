@@ -1,0 +1,123 @@
+:root {
+    --primary-color: #4a76a8;
+    --secondary-color: #50e3c2;
+    --accent-color: #f5a623;
+    --bad-color: #d0021b;
+    --light-bg: #f8f9fa;
+    --text-dark: #212529;
+    --text-light: #6c757d;
+    --border-color: #dee2e6;
+    --white-bg: #ffffff;
+    --excellent-color: #16a34a;
+    --radius: 16px;
+    --shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+    --transition: all 0.3s ease;
+}
+
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&display=swap');
+
+body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 50px;
+    background-color: var(--light-bg);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    color: var(--text-dark);
+}
+
+.page-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 30px; /* 調整 "11 南無" 與句子列表的間距 */
+}
+
+.prefix-text {
+    font-size: 28px;
+    font-weight: bold;
+    white-space: nowrap;
+    writing-mode: vertical-rl; /* 讓 "11 南無" 垂直顯示 */
+    text-orientation: upright;
+}
+
+#main-container {
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+    padding: 30px 30px 30px 50px; /* 左側留出更多空間給線條 */
+    position: relative;
+    max-width: 900px;
+    border: 2px solid transparent; /* 佔位，避免內容移動 */
+}
+
+.text-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start; /* 文字靠左對齊 */
+    cursor: pointer;
+    padding: 10px;
+    border-radius: 5px;
+    transition: background-color 0.3s;
+    position: relative;
+    line-height: 2.8;
+}
+
+.text-group:hover {
+    background-color: #eaf2ff; /* A lighter blue for hover */
+}
+
+.char-container {
+    display: inline-flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    margin: 0 4px;
+    position: relative;
+}
+
+.char {
+    font-size: 28px;
+}
+
+.pinyin {
+    font-size: 14px;
+    color: var(--text-light);
+    margin-bottom: 2px;
+}
+
+/* 水平連接線 */
+#main-container::before {
+    content: '';
+    position: absolute;
+    left: 20px;
+    top: 50px;
+    bottom: 50px;
+    width: 1px;
+    background-color: var(--primary-color);
+}
+
+.text-group::before {
+    content: '';
+    position: absolute;
+    left: -30px;
+    top: 50%;
+    width: 30px;
+    height: 1px;
+    background-color: var(--primary-color);
+    transform: translateY(-50%);
+}
+
+.text-group[data-audio="line-1.mp3"]::after,
+.text-group[data-audio="line-3.mp3"]::after,
+.text-group[data-audio="line-7.mp3"]::after,
+.text-group[data-audio="line-9.mp3"]::after {
+    content: '';
+    position: absolute;
+    right: -20px;
+    top: 50%;
+    width: 20px;
+    height: 1px;
+    background-color: var(--primary-color);
+    transform: translateY(-50%);
+}
