@@ -1,0 +1,106 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&display=swap');
+
+body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 50px;
+    background-color: #fdfaf3;
+    font-family: 'Noto Serif TC', serif;
+}
+
+.page-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 30px; /* 調整 "11 南無" 與句子列表的間距 */
+}
+
+.prefix-text {
+    font-size: 28px;
+    font-weight: bold;
+    white-space: nowrap;
+    writing-mode: vertical-rl; /* 讓 "11 南無" 垂直顯示 */
+    text-orientation: upright;
+}
+
+#main-container {
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+    padding: 30px 30px 30px 50px; /* 左側留出更多空間給線條 */
+    position: relative;
+    max-width: 900px;
+    border: 2px solid transparent; /* 佔位，避免內容移動 */
+}
+
+.text-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start; /* 文字靠左對齊 */
+    cursor: pointer;
+    padding: 10px;
+    border-radius: 5px;
+    transition: background-color 0.3s;
+    position: relative;
+    line-height: 2.8;
+}
+
+.text-group:hover {
+    background-color: #f0e8d9;
+}
+
+.char-container {
+    display: inline-flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    margin: 0 4px;
+    position: relative;
+}
+
+.char {
+    font-size: 28px;
+}
+
+.pinyin {
+    font-size: 14px;
+    color: #666;
+    margin-bottom: 2px;
+}
+
+/* 水平連接線 */
+#main-container::before {
+    content: '';
+    position: absolute;
+    left: 20px;
+    top: 50px;
+    bottom: 50px;
+    width: 1px;
+    background-color: #8c8c8c;
+}
+
+.text-group::before {
+    content: '';
+    position: absolute;
+    left: -30px;
+    top: 50%;
+    width: 30px;
+    height: 1px;
+    background-color: #8c8c8c;
+    transform: translateY(-50%);
+}
+
+.text-group[data-audio="line-1.mp3"]::after,
+.text-group[data-audio="line-3.mp3"]::after,
+.text-group[data-audio="line-7.mp3"]::after,
+.text-group[data-audio="line-9.mp3"]::after {
+    content: '';
+    position: absolute;
+    right: -20px;
+    top: 50%;
+    width: 20px;
+    height: 1px;
+    background-color: #8c8c8c;
+    transform: translateY(-50%);
+}
