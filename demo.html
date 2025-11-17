@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>預設模式 - 樹狀排版示例</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f8f9fa;
+            padding: 2rem 1rem;
+            color: #212529;
+        }
+
+        .demo-container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            padding: 2rem;
+        }
+
+        h1 {
+            text-align: center;
+            color: #4a76a8;
+            margin-bottom: 1rem;
+            font-size: 24px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #6c757d;
+            margin-bottom: 2rem;
+            font-size: 14px;
+        }
+
+        .comparison-section {
+            margin-bottom: 3rem;
+        }
+
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #343a40;
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid #4a76a8;
+        }
+
+        /* ========== 樹狀排版樣式（仿照上傳圖片設計） ========== */
+        .tree-layout {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #ffffff;
+            padding: 2rem;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+            overflow-x: auto;
+            position: relative;
+        }
+
+        .tree-root {
+            font-weight: 600;
+            color: #4a76a8;
+            font-size: 16px;
+            margin-bottom: 2rem;
+            padding-left: 1rem;
+            position: relative;
+        }
+
+        /* 樹狀結構容器 */
+        .tree-structure {
+            position: relative;
+            margin-left: 2rem;
+        }
+
+        /* 左側主垂直線 */
+        .tree-structure::before {
+            content: '';
+            position: absolute;
+            left: -1.5rem;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #4a76a8;
+        }
+
+        .tree-item {
+            padding: 0.6rem 0 0.6rem 1.2rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            user-select: none;
+            font-size: 15px;
+            line-height: 1.6;
+            display: flex;
+            align-items: center;
+        }
+
+        /* 連接線：水平分支 */
+        .tree-item::before {
+            content: '';
+            position: absolute;
+            left: -1.5rem;
+            top: 50%;
+            width: 1.5rem;
+            height: 2px;
+            background: #4a76a8;
+            transform: translateY(-50%);
+        }
+
+        .tree-item:hover {
+            background: rgba(74, 118, 168, 0.05);
+            padding-left: 1.4rem;
+        }
+
+        .tree-item.selected {
+            background: rgba(209, 227, 255, 0.6);
+            border-left: 3px solid #4a76a8;
+            padding-left: 1rem;
+        }
+
+        .tree-item.independent {
+            color: #ff8c00;
+        }
+
+        .tree-item.branch {
+            color: #28a745;
+            font-weight: 500;
+        }
+
+        .tree-text {
+            display: block;
+            word-break: break-word;
+            white-space: normal;
+            flex: 1;
+        }
+
+        .tree-text.with-prefix::before {
+            content: '✓ ';
+            color: #28a745;
+            font-weight: bold;
+            margin-right: 0.3rem;
+        }
+
+        .tree-text.no-prefix::before {
+            content: '○ ';
+            color: #ff8c00;
+            margin-right: 0.3rem;
+        }
+
+        /* ========== 傳統表格排版（對比） ========== */
+        .table-layout {
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+            overflow-x: auto;
+        }
+
+        .table-layout table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: 'Courier New', monospace;
+        }
+
+        .table-layout tr {
+            cursor: pointer;
+            transition: background 0.3s ease;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .table-layout tr:hover {
+            background: #e7f0f8;
+        }
+
+        .table-layout tr.selected {
+            background: #d1e3ff;
+        }
+
+        .table-layout td {
+            padding: 0.8rem 1rem;
+            text-align: left;
+        }
+
+        .table-layout td:first-child {
+            width: 50px;
+            text-align: center;
+            font-weight: bold;
+            color: #6c757d;
+        }
+
+        /* ========== 控制欄 ========== */
+        .control-bar {
+            background: #f0f4f8;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .control-bar label {
+            font-weight: 500;
+            color: #495057;
+        }
+
+        .control-bar button {
+            padding: 0.5rem 1rem;
+            background: #4a76a8;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .control-bar button:hover {
+            background: #2d5489;
+            transform: translateY(-2px);
+            box-shadow: 0 2px 8px rgba(74, 118, 168, 0.3);
+        }
+
+        .control-bar button.active {
+            background: #28a745;
+        }
+
+        /* ========== 音頻控制 ========== */
+        .audio-controls {
+            background: #e7f0f8;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+            text-align: center;
+        }
+
+        .audio-controls p {
+            margin-bottom: 0.8rem;
+            color: #6c757d;
+            font-size: 14px;
+        }
+
+        .audio-btn {
+            padding: 0.6rem 1.2rem;
+            margin: 0 0.5rem;
+            background: #50e3c2;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .audio-btn:hover:not(:disabled) {
+            background: #38d4b0;
+            transform: scale(1.05);
+        }
+
+        .audio-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* ========== 統計資訊 ========== */
+        .stats-box {
+            background: #f0f4f8;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-top: 1.5rem;
+            border-left: 4px solid #4a76a8;
+        }
+
+        .stats-box h4 {
+            color: #4a76a8;
+            margin-bottom: 0.5rem;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+            margin-top: 0.8rem;
+        }
+
+        .stat-item {
+            background: white;
+            padding: 0.8rem;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #6c757d;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #4a76a8;
+            margin-top: 0.3rem;
+        }
+
+        /* ========== 響應式設計 ========== */
+        @media (max-width: 768px) {
+            .demo-container {
+                padding: 1rem;
+            }
+
+            .tree-layout {
+                font-size: 14px;
+                line-height: 1.8;
+                padding: 1rem;
+            }
+
+            .tree-item {
+                padding-left: 1.5rem;
+            }
+
+            .control-bar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .control-bar button {
+                width: 100%;
+            }
+        }
+
+        /* ========== 提示框 ========== */
+        .tip-box {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 6px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            color: #856404;
+            font-size: 14px;
+        }
+
+        .tip-box strong {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #856404;
+        }
+    </style>
+</head>
+<body>
+    <div class="demo-container">
+        <h1>楞嚴咒預設模式 - 樹狀排版示例</h1>
+        <p class="subtitle">樹狀結構 vs 表格結構 對比演示</p>
+
+        <div class="tip-box">
+            <strong>💡 提示：</strong>
+            點擊任何句子可播放音頻，對比兩種排版方式的可用性
+        </div>
+
+        <!-- 控制欄 -->
+        <div class="control-bar">
+            <label>切換排版方式：</label>
+            <button class="active" onclick="switchLayout('tree')">🌳 樹狀排版</button>
+            <button onclick="switchLayout('table')">📊 表格排版</button>
+        </div>
+
+        <!-- 樹狀排版版本 -->
+        <div id="treeVersion" class="comparison-section">
+            <div class="section-title">🌳 樹狀排版（推薦）</div>
+            <div class="tree-layout" id="treeContainer"></div>
+        </div>
+
+        <!-- 表格排版版本 -->
+        <div id="tableVersion" class="comparison-section" style="display: none;">
+            <div class="section-title">📊 表格排版（傳統）</div>
+            <div class="table-layout">
+                <table id="tableContainer"></table>
+            </div>
+        </div>
+
+        <!-- 音頻控制 -->
+        <div class="audio-controls">
+            <p>選中句子後，點擊按鈕控制播放：</p>
+            <button class="audio-btn" onclick="playSelectedAudio()">▶️ 播放選中句子</button>
+            <button class="audio-btn" onclick="stopAudio()">⏹️ 停止播放</button>
+        </div>
+
+        <!-- 統計資訊 -->
+        <div class="stats-box">
+            <h4>排版對比統計</h4>
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <div class="stat-label">樹狀占用寬度</div>
+                    <div class="stat-value">低</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">易讀性</div>
+                    <div class="stat-value">高</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">視覺層級</div>
+                    <div class="stat-value">強</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">適配手機</div>
+                    <div class="stat-value">優</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== 示例數據 ==========
+        const mantraData = [
+            { id: 1, text: "薩怛他蘇伽多耶阿囉訶帝三藐三菩陀寫", hasPrefix: true, audioSrc: "audio1.mp3" },
+            { id: 2, text: "薩怛他佛陀俱胝瑟尼釤", hasPrefix: false, audioSrc: "audio2.mp3" },
+            { id: 3, text: "薩婆勃陀勃地薩跢鞞弊", hasPrefix: true, audioSrc: "audio3.mp3" },
+            { id: 4, text: "薩多南三藐三菩陀俱知南", hasPrefix: true, audioSrc: "audio4.mp3" },
+            { id: 5, text: "娑舍囉婆迦僧伽喃", hasPrefix: false, audioSrc: "audio5.mp3" },
+            { id: 6, text: "盧雞阿羅漢跢喃", hasPrefix: true, audioSrc: "audio6.mp3" },
+            { id: 7, text: "蘇盧多波那喃", hasPrefix: true, audioSrc: "audio7.mp3" },
+            { id: 8, text: "娑羯唎陀伽彌喃", hasPrefix: true, audioSrc: "audio8.mp3" },
+            { id: 9, text: "盧雞三藐伽跢喃", hasPrefix: true, audioSrc: "audio9.mp3" },
+            { id: 10, text: "三藐伽波囉底波多那喃", hasPrefix: false, audioSrc: "audio10.mp3" },
+            { id: 11, text: "提婆離瑟𧹞", hasPrefix: true, audioSrc: "audio11.mp3" },
+            { id: 12, text: "悉陀耶毗地耶陀囉離瑟𧹞", hasPrefix: true, audioSrc: "audio12.mp3" },
+            { id: 13, text: "舍波奴揭囉訶娑訶娑囉摩他喃", hasPrefix: false, audioSrc: "audio13.mp3" },
+            { id: 14, text: "跋囉訶摩泥", hasPrefix: true, audioSrc: "audio14.mp3" },
+            { id: 15, text: "因陀囉耶", hasPrefix: true, audioSrc: "audio15.mp3" }
+        ];
+
+        let selectedItemId = null;
+        let selectedItemType = null;
+
+        // ========== 初始化 ==========
+        function initDemo() {
+            renderTreeLayout();
+            renderTableLayout();
+        }
+
+        // ========== 樹狀排版渲染 ==========
+        function renderTreeLayout() {
+            const container = document.getElementById('treeContainer');
+            let html = '<div class="tree-root">南無 (11)</div>';
+            html += '<div class="tree-structure">';
+
+            mantraData.forEach((item, index) => {
+                const className = item.hasPrefix ? 'tree-item branch' : 'tree-item independent';
+                const textClassName = item.hasPrefix ? 'with-prefix' : 'no-prefix';
+                const title = item.hasPrefix ? '隸屬於「南無」' : '獨立句';
+
+                html += `
+                    <div class="${className}" data-id="${item.id}" data-type="tree" onclick="selectItem(${item.id}, 'tree')" title="${title}">
+                        <span class="tree-text ${textClassName}">
+                            ${item.text}
+                        </span>
+                    </div>
+                `;
+            });
+
+            html += '</div>';
+            container.innerHTML = html;
+
+            // 添加點擊事件
+            document.querySelectorAll('.tree-item').forEach(item => {
+                item.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    selectItem(parseInt(this.dataset.id), 'tree');
+                });
+            });
+        }
+
+        // ========== 表格排版渲染 ==========
+        function renderTableLayout() {
+            const container = document.getElementById('tableContainer');
+            let html = '<thead><tr><th>行號</th><th>句子內容</th><th>類型</th></tr></thead><tbody>';
+
+            mantraData.forEach((item, index) => {
+                const type = item.hasPrefix ? '南無分支' : '獨立句';
+                const typeColor = item.hasPrefix ? 'color: #28a745;' : 'color: #ff8c00;';
+
+                html += `
+                    <tr data-id="${item.id}" data-type="table" onclick="selectItem(${item.id}, 'table')">
+                        <td>${index + 1}</td>
+                        <td>${item.text}</td>
+                        <td style="${typeColor}">${type}</td>
+                    </tr>
+                `;
+            });
+
+            html += '</tbody>';
+            container.innerHTML = html;
+
+            // 添加點擊事件
+            document.querySelectorAll('table tr').forEach(row => {
+                const id = row.dataset.id;
+                if (id) {
+                    row.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        selectItem(parseInt(id), 'table');
+                    });
+                }
+            });
+        }
+
+        // ========== 選擇項目 ==========
+        function selectItem(id, type) {
+            // 移除舊選擇
+            document.querySelectorAll('.tree-item.selected, table tr.selected').forEach(el => {
+                el.classList.remove('selected');
+            });
+
+            // 添加新選擇
+            document.querySelectorAll(`[data-id="${id}"]`).forEach(el => {
+                el.classList.add('selected');
+            });
+
+            selectedItemId = id;
+            selectedItemType = type;
+
+            // 更新信息
+            const item = mantraData.find(d => d.id === id);
+            console.log(`✅ 選中項目 #${id}: ${item.text}`);
+        }
+
+        // ========== 切換排版方式 ==========
+        function switchLayout(type) {
+            const treeVersion = document.getElementById('treeVersion');
+            const tableVersion = document.getElementById('tableVersion');
+            const buttons = document.querySelectorAll('.control-bar button');
+
+            if (type === 'tree') {
+                treeVersion.style.display = 'block';
+                tableVersion.style.display = 'none';
+                buttons[0].classList.add('active');
+                buttons[1].classList.remove('active');
+            } else {
+                treeVersion.style.display = 'none';
+                tableVersion.style.display = 'block';
+                buttons[0].classList.remove('active');
+                buttons[1].classList.add('active');
+            }
+        }
+
+        // ========== 音頻控制 ==========
+        function playSelectedAudio() {
+            if (!selectedItemId) {
+                alert('請先選擇一個句子');
+                return;
+            }
+
+            const item = mantraData.find(d => d.id === selectedItemId);
+            console.log(`▶️ 播放: ${item.text}`);
+            alert(`播放音頻: ${item.text}\n(實際應用中會播放: ${item.audioSrc})`);
+        }
+
+        function stopAudio() {
+            console.log('⏹️ 停止播放');
+            alert('音頻已停止');
+        }
+
+        // ========== 初始化 ==========
+        window.addEventListener('DOMContentLoaded', initDemo);
+    </script>
+</body>
+</html>
