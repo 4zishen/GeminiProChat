@@ -1,0 +1,179 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <main class="h-screen w-full flex flex-col items-center justify-center relative overflow-hidden select-none bg-[#fbfbfb] dark:bg-[#212129] text-[#444444] dark:text-[#ddddf0]">
+
+    <div class="text-center mb-16 z-10">
+      <div class="text-2xl font-bold mb-2">功德</div>
+      <div id="counter" class="text-6xl font-mono font-bold">0</div>
+    </div>
+
+    <div id="muyu-wrapper" class="relative z-10">
+      <button id="muyu-btn" class="outline-none focus:outline-none cursor-pointer transition-transform duration-100 active:scale-95 rounded-full p-0 bg-transparent border-none">
+         <!-- Simple SVG Wooden Fish -->
+         <svg width="240" height="240" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" class="drop-shadow-xl">
+            <!-- Body -->
+            <path d="M100 180C144.183 180 180 144.183 180 100C180 55.8172 144.183 20 100 20C55.8172 20 20 55.8172 20 100C20 144.183 55.8172 180 100 180Z" fill="#D97706"/>
+            <path d="M100 180C144.183 180 180 144.183 180 100C180 55.8172 144.183 20 100 20C55.8172 20 20 55.8172 20 100C20 144.183 55.8172 180 100 180Z" fill="url(#paint0_radial_1_2)"/>
+
+            <!-- Details -->
+            <path d="M40 100H160" stroke="#78350F" stroke-width="8" stroke-linecap="round"/>
+            <circle cx="60" cy="100" r="10" fill="#78350F"/>
+            <circle cx="140" cy="100" r="10" fill="#78350F"/>
+
+            <!-- Highlight -->
+            <path d="M100 30C120 30 140 35 155 45" stroke="white" stroke-width="4" stroke-opacity="0.3" stroke-linecap="round"/>
+
+            <defs>
+              <radialGradient id="paint0_radial_1_2" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(70 70) rotate(51) scale(140)">
+                <stop stop-color="#F59E0B"/>
+                <stop offset="1" stop-color="#B45309"/>
+              </radialGradient>
+            </defs>
+         </svg>
+      </button>
+
+      <!-- Floating text container -->
+      <div id="floating-container" class="absolute top-0 left-0 w-full h-full pointer-events-none"></div>
+    </div>
+
+    <div class="mt-20 text-sm opacity-60 z-10">
+      <p>点击木鱼或按空格键积攒功德</p>
+    </div>
+
+    <!-- Background Decoration -->
+    <div class="absolute inset-0 pointer-events-none opacity-5">
+        <div class="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full bg-gradient-to-br from-yellow-400 to-transparent blur-3xl"></div>
+        <div class="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full bg-gradient-to-tl from-orange-400 to-transparent blur-3xl"></div>
+    </div>
+
+  </main>
+</Layout>
+
+<script>
+  let count = 0;
+  const counterEl = document.getElementById('counter');
+  const muyuBtn = document.getElementById('muyu-btn');
+  const floatingContainer = document.getElementById('floating-container');
+  let audioCtx;
+
+  // Initialize audio context
+  function initAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
+      audioCtx = new AudioContext();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playKnockSound() {
+    if (!audioCtx) initAudio();
+    if (!audioCtx) return;
+
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    // Wood block sound synthesis
+    // High pitch short decay
+    osc.frequency.setValueAtTime(800, t);
+    osc.frequency.exponentialRampToValueAtTime(300, t + 0.05);
+
+    osc.type = 'sine';
+
+    gain.gain.setValueAtTime(0.8, t);
+    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.05);
+
+    osc.start(t);
+    osc.stop(t + 0.05);
+
+    // Add a second deeper oscillator for resonance
+    const osc2 = audioCtx.createOscillator();
+    const gain2 = audioCtx.createGain();
+    osc2.connect(gain2);
+    gain2.connect(audioCtx.destination);
+
+    osc2.frequency.setValueAtTime(200, t);
+    osc2.type = 'square'; // slightly more texture
+
+    // Filter it to make it hollow
+    // (Simulating filter by just using sine mostly, but let's keep it simple)
+
+    gain2.gain.setValueAtTime(0.1, t);
+    gain2.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+
+    osc2.start(t);
+    osc2.stop(t + 0.1);
+  }
+
+  function showMerit() {
+    if (!floatingContainer) return;
+    const el = document.createElement('div');
+    el.innerText = '功德 +1';
+    el.className = 'merit-text absolute text-xl font-bold text-yellow-600 dark:text-yellow-400 whitespace-nowrap';
+
+    // Center it
+    el.style.left = '50%';
+    el.style.top = '0';
+
+    floatingContainer.appendChild(el);
+
+    // Remove after animation
+    setTimeout(() => {
+        el.remove();
+    }, 1000);
+  }
+
+  function knock() {
+    count++;
+    if (counterEl) counterEl.innerText = count.toString();
+    playKnockSound();
+    showMerit();
+
+    // Trigger scale animation manually if triggered by keyboard
+    // For click, the active pseudo-class handles it, but we can enforce it
+    muyuBtn?.classList.remove('active:scale-95'); // Temporarily disable css hover effect if we want JS control?
+    // Actually, keep CSS for mouse, just add class for keyboard visual feedback
+    muyuBtn?.classList.add('scale-90');
+    setTimeout(() => muyuBtn?.classList.remove('scale-90'), 100);
+  }
+
+  muyuBtn?.addEventListener('click', (e) => {
+     // Mouse click also triggers this.
+     // active:scale-95 handles visual.
+     // We need to handle logic.
+     count++;
+     if (counterEl) counterEl.innerText = count.toString();
+     playKnockSound();
+     showMerit();
+     // Remove focus to prevent spacebar triggering click again if focus lingers
+     muyuBtn.blur();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      knock();
+    }
+  });
+
+</script>
+
+<style>
+  :global(.merit-text) {
+    animation: float-up 0.8s ease-out forwards;
+    transform: translate(-50%, -50%);
+  }
+
+  @keyframes float-up {
+    0% { transform: translate(-50%, -50%) translateY(0) scale(1); opacity: 1; }
+    100% { transform: translate(-50%, -50%) translateY(-80px) scale(1.2); opacity: 0; }
+  }
+</style>
