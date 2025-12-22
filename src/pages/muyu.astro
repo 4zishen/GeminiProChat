@@ -1,0 +1,26 @@
+---
+import Layout from '../layouts/Layout.astro'
+import MuyuComponent from '../components/Muyu'
+---
+
+<Layout title="电子木鱼 (Electronic Wooden Fish)">
+  <main>
+    <div class="flex flex-col items-center">
+        <h1 class="text-3xl font-bold mb-4">电子木鱼</h1>
+        <MuyuComponent client:only="solid-js" />
+    </div>
+  </main>
+</Layout>
+
+<style is:global>
+  @keyframes float-up {
+    0% {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -100px);
+    }
+  }
+</style>
