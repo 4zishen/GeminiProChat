@@ -1,0 +1,151 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <main class="h-screen flex flex-col items-center justify-center select-none">
+    <div class="text-center mb-8">
+      <h1 class="text-4xl font-bold mb-2">电子木鱼</h1>
+      <p class="text-xl op-60">累计功德: <span id="count">0</span></p>
+    </div>
+
+    <div class="relative cursor-pointer transition-transform active:scale-95 touch-manipulation" id="muyu">
+      <!-- Simple Wooden Fish SVG -->
+      <svg width="200" height="200" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" class="fill-current text-amber-700 dark:text-amber-600">
+        <path d="M512 64C264.6 64 64 264.6 64 512c0 247.4 200.6 448 448 448 247.4 0 448-200.6 448-448 0-247.4-200.6-448-448-448zm0 832c-212.1 0-384-171.9-384-384 0-212.1 171.9-384 384-384 212.1 0 384 171.9 384 384 0 212.1-171.9 384-384 384z" opacity="0.1"/>
+        <path d="M512 144c-203.2 0-368 164.8-368 368 0 203.2 164.8 368 368 368 203.2 0 368-164.8 368-368 0-203.2-164.8-368-368-368zm0 672c-167.9 0-304-136.1-304-304 0-167.9 136.1-304 304-304 167.9 0 304 136.1 304 304 0 167.9-136.1 304 304 304z"/>
+        <path d="M688 368c-17.7 0-32 14.3-32 32v224c0 17.7 14.3 32 32 32s32-14.3 32-32V400c0-17.7-14.3-32-32-32z"/>
+        <path d="M336 368c-17.7 0-32 14.3-32 32v224c0 17.7 14.3 32 32 32s32-14.3 32-32V400c0-17.7-14.3-32-32-32z"/>
+        <path d="M512 368c-17.7 0-32 14.3-32 32v224c0 17.7 14.3 32 32 32s32-14.3 32-32V400c0-17.7-14.3-32-32-32z"/>
+        <!-- Simplified representation, replaced circles with slots for a localized look -->
+        <circle cx="512" cy="512" r="400" class="fill-amber-500" />
+        <path d="M200 512a312 312 0 1 0 624 0 312 312 0 1 0-624 0M860 512c0 20-2 40-5 60h-80c5-20 5-40 5-60 0-160-120-290-270-305v-80c190 20 345 180 345 385z" fill="#3D2B1F"/>
+        <circle cx="650" cy="450" r="30" fill="#3D2B1F"/>
+      </svg>
+    </div>
+
+    <div id="floating-container" class="fixed inset-0 pointer-events-none overflow-hidden"></div>
+  </main>
+</Layout>
+
+<style>
+  @keyframes float-up {
+    0% { transform: translateY(0) scale(1); opacity: 1; }
+    100% { transform: translateY(-50px) scale(1.2); opacity: 0; }
+  }
+
+  .merit-text {
+    position: absolute;
+    animation: float-up 0.8s ease-out forwards;
+    font-weight: bold;
+    font-size: 1.5rem;
+    color: white;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    z-index: 50;
+  }
+</style>
+
+<script>
+  // State
+  let count = 0;
+  const countEl = document.getElementById('count');
+  const muyu = document.getElementById('muyu');
+  const container = document.getElementById('floating-container');
+
+  // Load from local storage
+  if (localStorage.getItem('muyu_count')) {
+    count = parseInt(localStorage.getItem('muyu_count'));
+    if (countEl) countEl.innerText = count.toString();
+  }
+
+  // Audio Context
+  const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
+  let audioCtx: AudioContext;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new AudioContext();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playWoodBlock() {
+    initAudio();
+    const t = audioCtx.currentTime;
+
+    // Oscillator 1 - Body
+    const osc1 = audioCtx.createOscillator();
+    const gain1 = audioCtx.createGain();
+
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(800, t);
+    osc1.frequency.exponentialRampToValueAtTime(400, t + 0.1);
+
+    gain1.gain.setValueAtTime(0, t);
+    gain1.gain.linearRampToValueAtTime(1, t + 0.005);
+    gain1.gain.exponentialRampToValueAtTime(0.01, t + 0.1);
+
+    osc1.connect(gain1);
+    gain1.connect(audioCtx.destination);
+
+    osc1.start(t);
+    osc1.stop(t + 0.1);
+
+    // Oscillator 2 - Click/Impact
+    const osc2 = audioCtx.createOscillator();
+    const gain2 = audioCtx.createGain();
+
+    osc2.type = 'square';
+    osc2.frequency.setValueAtTime(1200, t);
+
+    gain2.gain.setValueAtTime(0, t);
+    gain2.gain.linearRampToValueAtTime(0.3, t + 0.005);
+    gain2.gain.exponentialRampToValueAtTime(0.01, t + 0.05);
+
+    osc2.connect(gain2);
+    gain2.connect(audioCtx.destination);
+
+    osc2.start(t);
+    osc2.stop(t + 0.05);
+  }
+
+  function addMeritText(x: number, y: number) {
+    if (!container) return;
+    const el = document.createElement('div');
+    el.innerText = '功德 +1';
+    el.className = 'merit-text';
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    // Center the text relative to click
+    el.style.transform = 'translate(-50%, -100%)';
+
+    container.appendChild(el);
+
+    // Cleanup
+    setTimeout(() => {
+      el.remove();
+    }, 800);
+  }
+
+  if (muyu) {
+    muyu.addEventListener('pointerdown', (e) => {
+      // Logic
+      count++;
+      if (countEl) countEl.innerText = count.toString();
+      localStorage.setItem('muyu_count', count.toString());
+
+      // Audio
+      playWoodBlock();
+
+      // Visuals
+      const rect = muyu.getBoundingClientRect();
+      // Use click coordinates or center of element if triggered via keyboard (future proof)
+      // but pointerdown usually gives coordinates
+      const x = e.clientX;
+      const y = e.clientY;
+      addMeritText(x, y);
+    });
+  }
+</script>
