@@ -1,0 +1,162 @@
+---
+import Layout from '../layouts/Layout.astro'
+---
+
+<Layout title="Electronic Wooden Fish">
+  <main class="h-screen w-full flex flex-col items-center justify-center overflow-hidden select-none touch-manipulation">
+    <div class="text-4xl font-bold mb-12 select-none">
+      功德: <span id="merit-count">0</span>
+    </div>
+
+    <div class="relative cursor-pointer tap-highlight-transparent group" id="wooden-fish">
+      <!-- Wooden Fish SVG -->
+      <svg width="240" height="240" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg" class="w-60 h-60 md:w-72 md:h-72 transition-transform duration-100 ease-in-out" id="fish-svg">
+        <path d="M120,20 C180,20 220,70 220,130 C220,190 170,220 120,220 C70,220 20,190 20,130 C20,70 60,20 120,20 Z" fill="#e07a5f" stroke="#3d405b" stroke-width="6"/>
+        <path d="M60,80 Q120,50 180,80" fill="none" stroke="#f2cc8f" stroke-width="4" opacity="0.6"/>
+        <path d="M50,130 Q120,160 190,130 Q120,190 50,130" fill="#3d405b" />
+        <circle cx="80" cy="100" r="12" fill="#3d405b" />
+        <circle cx="160" cy="100" r="12" fill="#3d405b" />
+      </svg>
+
+      <!-- Merit +1 Text Container -->
+      <div id="floating-text-container" class="absolute top-0 left-1/2 transform -translate-x-1/2 pointer-events-none w-full h-full overflow-visible"></div>
+    </div>
+
+    <div class="mt-16 text-gray-500 text-sm text-center select-none">
+      <p class="mb-2">按下空格键 或 点击木鱼积攒功德</p>
+      <p>Press Space or Click to accumulate merit</p>
+    </div>
+  </main>
+</Layout>
+
+<script>
+  let merit = 0;
+  try {
+    const saved = localStorage.getItem('merit');
+    if (saved) {
+      merit = parseInt(saved) || 0;
+    }
+  } catch (e) {}
+
+  const meritCount = document.getElementById('merit-count');
+  if (meritCount) meritCount.textContent = merit.toString();
+
+  const woodenFish = document.getElementById('wooden-fish');
+  const fishSvg = document.getElementById('fish-svg');
+  const floatingTextContainer = document.getElementById('floating-text-container');
+
+  // Audio Context
+  // Use generic assignment to avoid TypeScript casting issues in vanilla JS
+  const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+  let audioCtx;
+
+  function initAudio() {
+    if (!AudioContextCtor) return;
+    if (!audioCtx) {
+      audioCtx = new AudioContextCtor();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playSound() {
+    if (!AudioContextCtor) return;
+    if (!audioCtx) initAudio();
+    if (!audioCtx) return;
+
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+    }
+
+    const oscillator = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+
+    oscillator.type = 'triangle';
+
+    const t = audioCtx.currentTime;
+    oscillator.frequency.setValueAtTime(600, t);
+    oscillator.frequency.exponentialRampToValueAtTime(100, t + 0.15);
+
+    gainNode.gain.setValueAtTime(0, t);
+    gainNode.gain.linearRampToValueAtTime(1, t + 0.01);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, t + 0.15);
+
+    oscillator.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    oscillator.start(t);
+    oscillator.stop(t + 0.2);
+  }
+
+  function createFloatingText() {
+    if (!floatingTextContainer) return;
+
+    const text = document.createElement('div');
+    text.textContent = '功德 +1';
+    text.className = 'absolute top-0 left-1/2 text-2xl font-bold text-white pointer-events-none animate-float-up opacity-0 whitespace-nowrap';
+
+    const randomX = (Math.random() - 0.5) * 60;
+    text.style.setProperty('--tx', `calc(-50% + ${randomX}px)`);
+    text.style.color = 'var(--c-fg)';
+
+    floatingTextContainer.appendChild(text);
+
+    setTimeout(() => {
+      text.remove();
+    }, 800);
+  }
+
+  function knock() {
+    merit++;
+    try {
+      localStorage.setItem('merit', merit.toString());
+    } catch (e) {}
+
+    if (meritCount) meritCount.textContent = merit.toString();
+
+    playSound();
+    createFloatingText();
+
+    if (fishSvg) {
+        fishSvg.style.transform = 'scale(0.9)';
+        setTimeout(() => {
+        fishSvg.style.transform = 'scale(1)';
+        }, 100);
+    }
+  }
+
+  if (woodenFish) {
+    woodenFish.addEventListener('pointerdown', (e) => {
+      knock();
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      knock();
+    }
+  });
+</script>
+
+<style>
+  @keyframes float-up {
+    0% {
+      transform: translate(var(--tx, -50%), 0) scale(1);
+      opacity: 1;
+    }
+    100% {
+      transform: translate(var(--tx, -50%), -100px) scale(1.2);
+      opacity: 0;
+    }
+  }
+
+  .animate-float-up {
+    animation: float-up 0.8s ease-out forwards;
+  }
+
+  .tap-highlight-transparent {
+    -webkit-tap-highlight-color: transparent;
+  }
+</style>
