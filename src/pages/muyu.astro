@@ -1,0 +1,217 @@
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>电子木鱼 - 积功德</title>
+    <meta name="description" content="在线电子木鱼，点击积功德，静心解压。" />
+    <style>
+      body {
+        background-color: #000;
+        color: #fff;
+        font-family: system-ui, -apple-system, sans-serif;
+        overflow: hidden; /* Prevent scrollbars when text floats up */
+        touch-action: manipulation; /* Improves touch response */
+      }
+
+      .muyu-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+        width: 100vw;
+        position: relative;
+      }
+
+      .counter {
+        font-size: 3rem;
+        font-weight: bold;
+        margin-bottom: 2rem;
+        color: #fca5a5;
+        text-shadow: 0 0 10px rgba(252, 165, 165, 0.5);
+      }
+
+      .fish-btn {
+        width: 200px;
+        height: 200px;
+        background: none;
+        border: none;
+        cursor: pointer;
+        transition: transform 0.1s;
+        -webkit-tap-highlight-color: transparent;
+        outline: none;
+      }
+
+      .fish-btn:active, .fish-btn.active {
+        transform: scale(0.95);
+      }
+
+      .floating-text {
+        position: absolute;
+        color: #fff;
+        font-size: 1.5rem;
+        font-weight: bold;
+        pointer-events: none;
+        animation: floatUp 1s ease-out forwards;
+        z-index: 10;
+      }
+
+      @keyframes floatUp {
+        0% {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+        100% {
+          opacity: 0;
+          transform: translateY(-100px) scale(1.2);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="muyu-container">
+      <div id="counter" class="counter">0</div>
+
+      <button id="muyu-btn" class="fish-btn" aria-label="敲木鱼">
+        <!-- Wooden Fish SVG -->
+        <svg viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+          <path d="M512 85.333333c-235.648 0-426.666667 191.018667-426.666667 426.666667 0 235.648 191.018667 426.666667 426.666667 426.666667 235.648 0 426.666667-191.018667 426.666667-426.666667 0-235.648-191.018667-426.666667-426.666667-426.666667z" fill="#333333"></path>
+          <path d="M170.666667 512c0 188.458667 152.874667 341.333333 341.333333 341.333333 188.458667 0 341.333333-152.874667 341.333333-341.333333 0-188.458667-152.874667-341.333333-341.333333-341.333333-188.458667 0-341.333333 152.874667-341.333333 341.333333z" fill="#1A1A1A"></path>
+          <path d="M853.333333 512c0 20.48-8.533333 40.96-23.893333 56.32l-149.333333 149.333333c-30.72 30.72-81.92 30.72-112.64 0s-30.72-81.92 0-112.64l92.16-92.16H170.666667c-42.666667 0-85.333333-42.666667-85.333334-85.333333s42.666667-85.333333 85.333334-85.333333h512c42.666667 0 85.333333 42.666667 85.333333 85.333333v85.333333h85.333333z" fill="#FCA5A5"></path>
+          <path d="M512 213.333333c164.693333 0 298.666667 133.973333 298.666667 298.666667s-133.973333 298.666667-298.666667 298.666667-298.666667-133.973333-298.666667-298.666667 133.973333-298.666667 298.666667-298.666667m0-85.333333c-212.053333 0-384 171.946667-384 384s171.946667 384 384 384 384-171.946667 384-384-171.946667-384-384-384z" fill="#4D4D4D"></path>
+        </svg>
+      </button>
+
+      <div style="margin-top: 2rem; opacity: 0.5; font-size: 0.8rem;">
+        点击木鱼积攒功德
+      </div>
+    </div>
+
+    <script>
+      // DOM Elements
+      const counterEl = document.getElementById('counter');
+      const muyuBtn = document.getElementById('muyu-btn');
+      const container = document.querySelector('.muyu-container');
+
+      // State
+      let count = parseInt(localStorage.getItem('muyu_count') || '0');
+      counterEl.textContent = count;
+
+      // Audio Context
+      let audioCtx;
+
+      function initAudio() {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      }
+
+      function playSound() {
+        initAudio();
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+
+        // Simulated wooden block sound
+        // A short, hollow sound often has a fundamental frequency and some rapid decay
+        osc.type = 'sine';
+        // Pitch drop effect
+        osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1);
+
+        // Volume envelope (rapid attack, quick decay)
+        gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+        gainNode.gain.linearRampToValueAtTime(1, audioCtx.currentTime + 0.01);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+
+        osc.start(audioCtx.currentTime);
+        osc.stop(audioCtx.currentTime + 0.15);
+      }
+
+      function showFloatingText(x, y) {
+        const el = document.createElement('div');
+        el.className = 'floating-text';
+        el.textContent = '功德 +1';
+
+        // Random slight horizontal offset for variety
+        const randomX = (Math.random() - 0.5) * 40;
+
+        // Position relative to the click or center
+        el.style.left = (x + randomX) + 'px';
+        el.style.top = (y - 50) + 'px'; // Start slightly above
+
+        container.appendChild(el);
+
+        // Remove after animation
+        setTimeout(() => {
+          el.remove();
+        }, 1000);
+      }
+
+      function handleKnock(e) {
+        // Prevent default zoom or other behaviors
+        e.preventDefault();
+
+        // Update state
+        count++;
+        counterEl.textContent = count;
+        localStorage.setItem('muyu_count', count.toString());
+
+        // Visual Feedback (Button press)
+        muyuBtn.classList.add('active');
+        setTimeout(() => muyuBtn.classList.remove('active'), 100);
+
+        // Sound
+        playSound();
+
+        // Floating Text Position
+        let x, y;
+        if (e.type === 'touchstart' || e.type === 'touchend') {
+           // For touch, use the center of the button if touch coordinates are tricky or to keep it uniform
+           const rect = muyuBtn.getBoundingClientRect();
+           x = rect.left + rect.width / 2;
+           y = rect.top;
+        } else {
+           // Mouse
+           x = e.clientX;
+           y = e.clientY;
+        }
+
+        // Fallback if coordinates are weird (e.g. keyboard trigger)
+        if (!x || !y) {
+           const rect = muyuBtn.getBoundingClientRect();
+           x = rect.left + rect.width / 2;
+           y = rect.top;
+        }
+
+        showFloatingText(x, y);
+      }
+
+      // Event Listeners
+      muyuBtn.addEventListener('mousedown', handleKnock);
+      muyuBtn.addEventListener('touchstart', (e) => {
+        // Prevent mouse emulation double-firing
+        e.preventDefault();
+        handleKnock(e);
+      }, { passive: false });
+
+      // Keyboard support (Space or Enter)
+      document.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.code === 'Enter') {
+          const rect = muyuBtn.getBoundingClientRect();
+          const dummyEvent = {
+            preventDefault: () => {},
+            clientX: rect.left + rect.width / 2,
+            clientY: rect.top + rect.height / 2
+          };
+          handleKnock(dummyEvent);
+        }
+      });
+    </script>
+  </body>
+</html>
