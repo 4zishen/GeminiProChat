@@ -1,0 +1,273 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <div class="muyu-container">
+    <div class="counter-display">
+      <div class="title">功德</div>
+      <div id="count" class="count">0</div>
+    </div>
+
+    <div class="fish-wrapper" id="fish-btn">
+      <svg viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="200" class="fish-svg">
+        <path d="M512.6 195.4c-168.4 0-305 136.6-305 305 0 168.4 136.6 305 305 305 168.4 0 305-136.6 305-305 0-168.4-136.6-305-305-305z m0 520c-118.8 0-215-96.2-215-215s96.2-215 215-215 215 96.2 215 215-96.2 215-215 215z" fill="currentColor" fill-opacity="0.9" />
+        <path d="M512.6 335.4c-91.2 0-165 73.8-165 165s73.8 165 165 165 165-73.8 165-165-73.8-165-165-165z m0 250c-46.8 0-85-38.2-85-85s38.2-85 85-85 85 38.2 85 85-38.2 85-85 85z" fill="currentColor" />
+        <path d="M856.6 500.4h-60c-13.8 0-25 11.2-25 25s11.2 25 25 25h60c13.8 0 25-11.2 25-25s-11.2-25-25-25zM167.6 500.4h-60c-13.8 0-25 11.2-25 25s11.2 25 25 25h60c13.8 0 25-11.2 25-25s-11.2-25-25-25z" fill="currentColor" />
+        <!-- Simplified Wooden Fish Shape approximation using a geometric abstraction (Circles/Doughnuts) as I don't have the exact path handy, but it will serve as the target -->
+        <!-- A more 'fish' like shape replacement -->
+        <path d="M900 600 Q950 500 850 400 Q800 300 700 350 Q600 250 400 300 Q100 300 150 600 Q200 800 500 800 Q700 800 800 700 L900 600 Z" fill="#D2691E" stroke="#8B4513" stroke-width="20" />
+        <circle cx="300" cy="500" r="40" fill="#333" />
+        <path d="M400 550 Q600 650 800 550" fill="none" stroke="#333" stroke-width="15" stroke-linecap="round" />
+      </svg>
+    </div>
+
+    <div id="floating-text-container"></div>
+
+    <div class="reset-btn-container">
+      <button id="reset-btn">重置功德</button>
+    </div>
+  </div>
+
+<style>
+  .muyu-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    background-color: #000;
+    color: #fff;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .counter-display {
+    text-align: center;
+    margin-bottom: 50px;
+    z-index: 10;
+  }
+
+  .title {
+    font-size: 1.5rem;
+    color: #ccc;
+    margin-bottom: 10px;
+  }
+
+  .count {
+    font-size: 4rem;
+    font-weight: bold;
+    font-family: monospace;
+  }
+
+  .fish-wrapper {
+    cursor: pointer;
+    transition: transform 0.1s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .fish-wrapper:active {
+    transform: scale(0.95);
+  }
+
+  .fish-wrapper.animate {
+    transform: scale(0.9);
+  }
+
+  .fish-svg {
+    width: 250px;
+    height: 250px;
+    filter: drop-shadow(0 0 20px rgba(255, 165, 0, 0.2));
+  }
+
+  #floating-text-container {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .reset-btn-container {
+    margin-top: 100px;
+    opacity: 0.3;
+    transition: opacity 0.3s;
+  }
+
+  .reset-btn-container:hover {
+    opacity: 1;
+  }
+
+  #reset-btn {
+    background: transparent;
+    border: 1px solid #666;
+    color: #888;
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+</style>
+
+<script>
+  // State
+  let count = 0;
+  const STORAGE_KEY = 'muyu_count';
+
+  // Elements
+  const countEl = document.getElementById('count');
+  const fishBtn = document.getElementById('fish-btn');
+  const container = document.getElementById('floating-text-container');
+  const resetBtn = document.getElementById('reset-btn');
+
+  // Audio Context (initialized on first interaction)
+  let audioCtx;
+  let buffer;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playSound() {
+    if (!audioCtx) initAudio();
+
+    const osc = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+
+    osc.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    // Simulate wood block sound
+    // Short, sharp attack, quick decay
+    // Frequency around 800-1200Hz, but slightly dissonant if possible, but simple sine is okay
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.1);
+
+    gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.15);
+  }
+
+  // Logic
+  function updateDisplay() {
+    if(countEl) countEl.innerText = count.toString();
+  }
+
+  function loadState() {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      count = parseInt(saved, 10);
+      updateDisplay();
+    }
+  }
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, count.toString());
+  }
+
+  function showFloatingText(x, y) {
+    const el = document.createElement('div');
+    el.innerText = '功德 +1';
+    el.style.position = 'absolute';
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.color = '#fff';
+    el.style.fontWeight = 'bold';
+    el.style.fontSize = '1.2rem';
+    el.style.pointerEvents = 'none';
+    el.style.transform = 'translate(-50%, -50%)';
+    el.style.opacity = '1';
+    el.style.transition = 'all 1s ease-out';
+
+    if (container) container.appendChild(el);
+
+    // Force reflow
+    requestAnimationFrame(() => {
+      el.style.top = (y - 100) + 'px';
+      el.style.opacity = '0';
+    });
+
+    setTimeout(() => {
+      if(el && el.parentNode) el.parentNode.removeChild(el);
+    }, 1000);
+  }
+
+  function handleTap(e) {
+    initAudio();
+    playSound();
+
+    count++;
+    updateDisplay();
+    saveState();
+
+    // Animation class trigger
+    if (fishBtn) {
+      fishBtn.classList.remove('animate');
+      // Trigger reflow
+      void fishBtn.offsetWidth;
+      fishBtn.classList.add('animate');
+    }
+
+    // Get click position or center if not available
+    let x, y;
+    if (e.type.startsWith('touch')) {
+        const touch = e.touches[0] || e.changedTouches[0];
+        x = touch.clientX;
+        y = touch.clientY;
+    } else {
+        x = e.clientX;
+        y = e.clientY;
+    }
+
+    showFloatingText(x, y);
+  }
+
+  // Initialization
+  if (fishBtn) {
+    // We use pointerdown for faster reaction than click
+    fishBtn.addEventListener('pointerdown', (e) => {
+      // Prevent default to avoid double firing on some devices or scrolling
+      // e.preventDefault(); // Sometimes prevents scrolling, be careful
+      handleTap(e);
+    });
+  }
+
+  if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+          if(confirm('确定要重置功德吗？佛祖会看着你的。')) {
+              count = 0;
+              updateDisplay();
+              saveState();
+          }
+      })
+  }
+
+  loadState();
+
+  // Handle global keypress (Spacebar) for accessibility/desktop use
+  window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.key === ' ') {
+          const rect = fishBtn.getBoundingClientRect();
+          handleTap({
+              clientX: rect.left + rect.width / 2,
+              clientY: rect.top + rect.height / 2,
+              type: 'keydown'
+          });
+      }
+  });
+
+</script>
+</Layout>
