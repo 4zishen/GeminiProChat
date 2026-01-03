@@ -1,0 +1,199 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <div class="muyu-container">
+    <div class="counter">功德: <span id="count">0</span></div>
+
+    <div class="fish-wrapper" id="fish">
+      <!-- Simple SVG Wooden Fish Representation -->
+      <svg viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="200" fill="currentColor">
+        <path d="M512 85.333333c-164.949333 0-311.253333 93.866667-386.133333 234.666667l-42.666667 85.333333 85.333333 42.666667c42.666667 21.333333 42.666667 85.333333 0 106.666667l-85.333333 42.666666 42.666667 85.333334c74.88 140.8 221.184 234.666667 386.133333 234.666666s311.253333-93.866667 386.133333-234.666666l42.666667-85.333334-85.333333-42.666666c-42.666667-21.333333-42.666667-85.333333 0-106.666667l85.333333-42.666667-42.666667-85.333333C823.253333 179.2 676.949333 85.333333 512 85.333333z m0 768c-124.8 0-236.16-67.626667-297.6-170.666666 28.16-37.546667 42.666667-83.2 42.666667-129.28s-14.506667-91.733333-42.666667-129.28c61.44-103.04 172.8-170.666667 297.6-170.666667 124.8 0 236.16 67.626667 297.6 170.666667-28.16 37.546667-42.666667 83.2-42.666667 129.28s14.506667 91.733333 42.666667 129.28C748.16 785.706667 636.8 853.333333 512 853.333333z" fill="#D2691E"></path>
+        <path d="M512 341.333333c-94.293333 0-170.666667 76.373333-170.666667 170.666667s76.373333 170.666667 170.666667 170.666667 170.666667-76.373333 170.666667-170.666667-76.373333-170.666667-170.666667-170.666667z" fill="#8B4513"></path>
+      </svg>
+    </div>
+    <div id="click-overlay"></div>
+  </div>
+</Layout>
+
+<style>
+  .muyu-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 60vh;
+    user-select: none;
+    -webkit-user-select: none;
+    position: relative;
+  }
+
+  .counter {
+    font-size: 2rem;
+    font-weight: bold;
+    margin-bottom: 2rem;
+    font-family: monospace;
+  }
+
+  .fish-wrapper {
+    cursor: pointer;
+    transition: transform 0.1s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .fish-wrapper:active {
+    transform: scale(0.95);
+  }
+
+  .fish-wrapper.animate {
+    animation: shrink 0.1s ease-in-out;
+  }
+
+  @keyframes shrink {
+    0% { transform: scale(1); }
+    50% { transform: scale(0.95); }
+    100% { transform: scale(1); }
+  }
+
+  /* Floating text style */
+  .merit-text {
+    position: absolute;
+    pointer-events: none;
+    color: inherit;
+    font-weight: bold;
+    font-size: 1.5rem;
+    animation: floatUp 1s ease-out forwards;
+    left: 50%;
+    /* transform is handled by JS + keyframes combination or we separate them */
+  }
+
+  @keyframes floatUp {
+    0% {
+      opacity: 1;
+      top: 40%;
+      transform: translateX(-50%) scale(1);
+    }
+    100% {
+      opacity: 0;
+      top: 20%;
+      transform: translateX(-50%) scale(1.5);
+    }
+  }
+
+  #click-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 10;
+    /* Transparent overlay to catch clicks if needed,
+       but we are clicking the fish directly. */
+    display: none;
+  }
+</style>
+
+<script>
+  let count = 0;
+  const countEl = document.getElementById('count');
+  const fish = document.getElementById('fish');
+
+  // Audio Context Setup
+  let audioCtx;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playSound() {
+    initAudio();
+    const oscillator = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+
+    oscillator.type = 'sine';
+    // Wooden fish sound approximation: short decay, specific pitch
+    // Start at a frequency and drop slightly to mimic resonance
+    oscillator.frequency.setValueAtTime(800, audioCtx.currentTime);
+    oscillator.frequency.exponentialRampToValueAtTime(300, audioCtx.currentTime + 0.1);
+
+    gainNode.gain.setValueAtTime(1, audioCtx.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+
+    oscillator.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    oscillator.start();
+    oscillator.stop(audioCtx.currentTime + 0.15);
+  }
+
+  function showFloatingText() {
+    const text = document.createElement('div');
+    text.className = 'merit-text';
+    text.textContent = '功德 +1';
+
+    // Position near the fish, slightly random
+    // Since CSS animation sets transform, we'll use margin-left for the random offset
+    // or we could use a custom property, but margin is simple here.
+    const randomX = (Math.random() - 0.5) * 50;
+    text.style.marginLeft = `${randomX}px`;
+
+    // Append to container
+    const container = document.querySelector('.muyu-container');
+    container.appendChild(text);
+
+    // Remove after animation
+    setTimeout(() => {
+      text.remove();
+    }, 1000);
+  }
+
+  function loadCount() {
+    const saved = localStorage.getItem('muyu_count');
+    if (saved) {
+      count = parseInt(saved, 10);
+      if (isNaN(count)) count = 0;
+      updateDisplay();
+    }
+  }
+
+  function updateDisplay() {
+    if (countEl) countEl.innerText = count.toString();
+  }
+
+  function saveCount() {
+    localStorage.setItem('muyu_count', count.toString());
+  }
+
+  function handleTap(e) {
+    // Play sound
+    playSound();
+
+    // Increment
+    count++;
+    updateDisplay();
+    saveCount();
+
+    // Animation on fish
+    fish.classList.remove('animate');
+    void fish.offsetWidth; // trigger reflow
+    fish.classList.add('animate');
+
+    // Floating text
+    showFloatingText();
+  }
+
+  // Initialize
+  loadCount();
+
+  if (fish) {
+    fish.addEventListener('click', handleTap);
+    // Touch support better handling if needed, but click works on mobile usually
+  }
+
+</script>
