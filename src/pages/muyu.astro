@@ -1,0 +1,216 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <div class="muyu-container">
+    <div class="header">
+      <h1>电子木鱼</h1>
+      <p class="counter-text">功德: <span id="count">0</span></p>
+    </div>
+
+    <div id="fish-btn" class="fish-wrapper" role="button" tabindex="0">
+      <svg class="fish-icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="200">
+        <path d="M512 85.333333c-164.949333 0-302.933333 93.866667-341.333333 213.333334C106.666667 362.666667 64 456.533333 64 554.666667c0 153.6 123.733333 277.333333 277.333333 277.333333 20.266667 0 39.466667-2.133333 58.666667-6.4 34.133333 17.066667 72.533333 26.666667 112 26.666667 141.386667 0 256-114.613333 256-256 0-35.2-7.466667-68.266667-21.333333-99.2 82.133333-52.266667 137.6-141.866667 137.6-244.266667 0-93.866667-76.8-167.466667-170.666667-167.466667-2.133333 0-4.266667 0-6.4 0.213333-47.573333-58.666667-118.4-99.733333-195.2-99.733333zM701.866667 225.066667c40.533333 11.733333 70.4 49.066667 70.4 93.866666 0 54.4-43.733333 98.133333-98.133334 98.133334-8.533333 0-16-1.066667-23.466666-3.2 25.6-32 58.666667-58.666667 96-74.666667 18.133333-33.066667 19.2-76.8-44.8-114.133333z m-356.266667 626.133333c-117.333333 0-213.333333-96-213.333333-213.333333 0-77.866667 41.6-146.133333 103.466666-184.533334 11.733333 37.333333 28.8 72.533333 50.133334 104.533334C268.8 584.533333 268.8 625.066667 312.533333 668.8c43.733333 43.733333 84.266667 43.733333 110.933334 26.666667 32 21.333333 67.2 38.4 104.533333 50.133333-52.266667 67.2-113.066667 105.6-182.4 105.6z" fill="currentColor" />
+        <path d="M426.666667 469.333333c-35.2 0-64 28.8-64 64s28.8 64 64 64 64-28.8 64-64-28.8-64-64-64z" fill="currentColor" opacity="0.6"/>
+      </svg>
+    </div>
+
+    <div class="instructions">
+      点击木鱼或按空格键积攒功德
+    </div>
+  </div>
+</Layout>
+
+<style>
+  :global(body) {
+    background-color: #1a1a1a;
+    color: #e5e5e5;
+    overflow: hidden; /* Prevent scrolling on mobile tap */
+  }
+
+  .muyu-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 90vh;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .header {
+    position: absolute;
+    top: 10%;
+    text-align: center;
+  }
+
+  .counter-text {
+    font-size: 1.5rem;
+    opacity: 0.8;
+  }
+
+  .fish-wrapper {
+    cursor: pointer;
+    transition: transform 0.1s;
+    position: relative;
+    padding: 20px;
+    border-radius: 50%;
+  }
+
+  .fish-wrapper:active, .fish-wrapper.active {
+    transform: scale(0.95);
+  }
+
+  .fish-icon {
+    width: 250px;
+    height: 250px;
+    color: #d4a373; /* Wooden color */
+    filter: drop-shadow(0 10px 15px rgba(0,0,0,0.5));
+  }
+
+  .instructions {
+    position: absolute;
+    bottom: 10%;
+    font-size: 0.9rem;
+    color: #888;
+  }
+
+  /* Floating text animation */
+  :global(.merit-float) {
+    position: absolute;
+    color: #ffd700;
+    font-size: 1.5rem;
+    font-weight: bold;
+    pointer-events: none;
+    animation: floatUp 1s ease-out forwards;
+    left: 50%;
+    top: 0; /* Relative to fish-wrapper */
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+
+  @keyframes floatUp {
+    0% {
+      transform: translate(-50%, 0) scale(0.5);
+      opacity: 0;
+    }
+    20% {
+      opacity: 1;
+      transform: translate(-50%, -20px) scale(1.2);
+    }
+    100% {
+      transform: translate(-50%, -80px) scale(1);
+      opacity: 0;
+    }
+  }
+</style>
+
+<script>
+  let count = 0;
+  const countEl = document.getElementById('count');
+  const fishBtn = document.getElementById('fish-btn');
+  const storageKey = 'muyu_count';
+
+  // Load initial count
+  const stored = localStorage.getItem(storageKey);
+  if (stored) {
+    count = parseInt(stored, 10);
+    if (countEl) countEl.innerText = count.toString();
+  }
+
+  // Audio Context setup
+  let audioCtx: AudioContext | null = null;
+
+  function initAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
+      audioCtx = new AudioContext();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playWoodSound() {
+    initAudio();
+    if (!audioCtx) return;
+
+    const t = audioCtx.currentTime;
+
+    // Create oscillator
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+
+    // Frequency envelope (simulating the "thock")
+    osc.frequency.setValueAtTime(800, t);
+    osc.frequency.exponentialRampToValueAtTime(300, t + 0.1);
+
+    // Gain envelope (percussive)
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(1, t + 0.01); // Attack
+    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.15); // Decay
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start(t);
+    osc.stop(t + 0.2);
+  }
+
+  function addMerit() {
+    count++;
+    if (countEl) countEl.innerText = count.toString();
+    localStorage.setItem(storageKey, count.toString());
+
+    playWoodSound();
+    showFloatText();
+  }
+
+  function showFloatText() {
+    if (!fishBtn) return;
+
+    const text = document.createElement('div');
+    text.className = 'merit-float';
+    text.innerText = '功德 +1';
+
+    // We append to the fish wrapper so it positions relative to the fish
+    fishBtn.appendChild(text);
+
+    // Remove after animation
+    setTimeout(() => {
+      text.remove();
+    }, 1000);
+  }
+
+  // Event Listeners
+  if (fishBtn) {
+    fishBtn.addEventListener('click', (e) => {
+      // Prevent double firing on some touch devices if they fire click and touch
+      addMerit();
+
+      // Visual feedback
+      fishBtn.classList.add('active');
+      setTimeout(() => fishBtn.classList.remove('active'), 100);
+    });
+  }
+
+  // Keydown (Space)
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault(); // Prevent scrolling
+      addMerit();
+
+      if (fishBtn) {
+        fishBtn.classList.add('active');
+        setTimeout(() => fishBtn.classList.remove('active'), 100);
+      }
+    }
+  });
+
+  // Init audio context on first interaction (browser policy)
+  document.body.addEventListener('click', initAudio, { once: true });
+  document.body.addEventListener('keydown', initAudio, { once: true });
+
+</script>
