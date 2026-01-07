@@ -1,0 +1,157 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="電子木魚 (Wooden Fish)">
+  <div class="fixed inset-0 flex flex-col items-center justify-center bg-[#212129] text-white select-none overflow-hidden touch-manipulation">
+    <!-- Counter Display -->
+    <div class="absolute top-1/6 flex flex-col items-center z-10">
+      <div id="count" class="text-7xl font-mono font-bold tracking-wider">0</div>
+      <div class="mt-2 text-xl text-gray-400">功德 (Merit)</div>
+    </div>
+
+    <!-- Wooden Fish SVG -->
+    <div id="muyu-container" class="relative cursor-pointer active:scale-95 transition-transform duration-100 p-10 rounded-full hover:bg-white/5">
+        <svg id="muyu-svg" viewBox="0 0 512 512" width="220" height="220" class="fill-current text-amber-600">
+            <!-- Main Body: More bulbous, traditional shape -->
+            <path d="M256 64C132.3 64 32 164.3 32 288c0 123.7 100.3 224 224 224s224-100.3 224-224c0-38.6-9.8-74.8-27-106.7-25.6-47.5-75.3-80.3-132.7-80.3h-10c-35.3 0-64-28.7-64-64 0-11.8 3.2-22.9 8.8-32.4C252.1 64.1 254 64 256 64z" />
+            <!-- Handle/Knob detail -->
+            <circle cx="390" cy="140" r="30" fill="#212129" opacity="0.2" />
+            <!-- The Slit (Fish Mouth): Curved and centered -->
+            <path d="M120 288 Q 256 360, 392 288" stroke="#212129" stroke-width="24" fill="none" stroke-linecap="round" />
+            <!-- Eyes -->
+            <circle cx="350" cy="220" r="20" fill="#212129" />
+            <circle cx="162" cy="220" r="20" fill="#212129" />
+        </svg>
+    </div>
+
+    <!-- Instructions -->
+    <div class="absolute bottom-10 text-gray-500 text-sm">
+      點擊螢幕或按空白鍵積攢功德
+    </div>
+
+    <!-- Container for floating +1 text -->
+    <div id="effects-container" class="pointer-events-none fixed inset-0 z-50 overflow-hidden"></div>
+  </div>
+</Layout>
+
+<script>
+  let count = 0;
+  const countEl = document.getElementById('count');
+  const muyuContainer = document.getElementById('muyu-container');
+  const effectsContainer = document.getElementById('effects-container');
+
+  // Audio Context Setup
+  let audioCtx;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playWoodSound() {
+    initAudio();
+    const t = audioCtx.currentTime;
+
+    // Create oscillator for the "knock" tone
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    // Wood block characteristics
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(800, t);
+    osc.frequency.exponentialRampToValueAtTime(300, t + 0.1); // Deeper drop
+
+    // Amplitude envelope
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(1, t + 0.005); // Sharp attack
+    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.15); // Quick decay
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start(t);
+    osc.stop(t + 0.2);
+  }
+
+  function spawnFloatingText(x, y) {
+    const el = document.createElement('div');
+    el.textContent = '功德 +1';
+    el.className = 'absolute text-white font-bold text-xl pointer-events-none animate-float-up';
+    // Randomize slight horizontal position
+    const offsetX = (Math.random() - 0.5) * 40;
+    el.style.left = `${x + offsetX}px`;
+    el.style.top = `${y}px`;
+
+    effectsContainer.appendChild(el);
+
+    // Remove after animation
+    setTimeout(() => {
+      el.remove();
+    }, 1000);
+  }
+
+  function handleInteraction(x, y) {
+    // Update State
+    count++;
+    updateDisplay();
+
+    // Visuals
+    spawnFloatingText(x, y);
+
+    // Trigger animation on fish
+    muyuContainer.classList.add('scale-95');
+    setTimeout(() => muyuContainer.classList.remove('scale-95'), 100);
+
+    // Audio
+    playWoodSound();
+  }
+
+  function updateDisplay() {
+    countEl.innerText = count.toString();
+    localStorage.setItem('muyu_count', count.toString());
+  }
+
+  // Initialization
+  const stored = localStorage.getItem('muyu_count');
+  if (stored) {
+    count = parseInt(stored, 10);
+    updateDisplay();
+  }
+
+  // Event Listeners
+  muyuContainer.addEventListener('pointerdown', (e) => {
+    handleInteraction(e.clientX, e.clientY - 50);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      const rect = muyuContainer.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top;
+      handleInteraction(x, y);
+    }
+  });
+</script>
+
+<style>
+  /* Define custom keyframe animation for floating text */
+  :global(@keyframes float-up) {
+    0% {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(-100px) scale(1.2);
+      opacity: 0;
+    }
+  }
+
+  :global(.animate-float-up) {
+    animation: float-up 0.8s ease-out forwards;
+  }
+</style>
