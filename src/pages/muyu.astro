@@ -1,0 +1,206 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <div class="muyu-container">
+    <div class="count-display">
+      <div class="label">功德</div>
+      <div id="count" class="count">0</div>
+    </div>
+
+    <div class="fish-wrapper">
+      <div id="muyu" class="muyu-btn" role="button" tabindex="0">
+        <!-- Wooden Fish SVG -->
+        <svg viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="200">
+            <path d="M512 85.333333c-235.648 0-426.666667 191.018667-426.666667 426.666667 0 235.648 191.018667 426.666667 426.666667 426.666667 235.648 0 426.666667-191.018667 426.666667-426.666667 0-235.648-191.018667-426.666667-426.666667-426.666667z" fill="#D45634"></path>
+            <path d="M213.333333 512m-64 0a64 64 0 1 0 128 0 64 64 0 1 0-128 0Z" fill="#2C2C2C"></path>
+            <path d="M810.666667 512m-64 0a64 64 0 1 0 128 0 64 64 0 1 0-128 0Z" fill="#2C2C2C"></path>
+            <path d="M512 213.333333c-164.906667 0-298.666667 133.76-298.666667 298.666667h128c0-94.293333 76.373333-170.666667 170.666667-170.666667v-128z" fill="#2C2C2C" opacity="0.3"></path>
+            <path d="M170.666667 512h682.666666v85.333333H170.666667z" fill="#2C2C2C"></path>
+        </svg>
+      </div>
+      <div id="click-text-container"></div>
+    </div>
+
+    <div class="tips">点击或按空格键积攒功德</div>
+  </div>
+</Layout>
+
+<style>
+  .muyu-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 80vh;
+    user-select: none;
+    color: var(--c-fg);
+  }
+
+  .count-display {
+    text-align: center;
+    margin-bottom: 3rem;
+  }
+
+  .label {
+    font-size: 1.2rem;
+    opacity: 0.8;
+  }
+
+  .count {
+    font-size: 3rem;
+    font-weight: bold;
+    font-family: monospace;
+  }
+
+  .fish-wrapper {
+    position: relative;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .muyu-btn {
+    transition: transform 0.1s cubic-bezier(0.4, 0, 0.2, 1);
+    outline: none;
+  }
+
+  .muyu-btn:active, .muyu-btn.active {
+    transform: scale(0.95);
+  }
+
+  .tips {
+    margin-top: 3rem;
+    font-size: 0.9rem;
+    opacity: 0.6;
+  }
+
+  /* Floating Text Animation */
+  :global(.floating-text) {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    transform: translateX(-50%);
+    font-size: 1.5rem;
+    color: #fff;
+    pointer-events: none;
+    animation: floatUp 1s ease-out forwards;
+    white-space: nowrap;
+    z-index: 10;
+  }
+
+  html:not(.dark) :global(.floating-text) {
+      color: #333;
+  }
+
+  @keyframes floatUp {
+    0% {
+      transform: translate(-50%, 0) scale(1);
+      opacity: 1;
+    }
+    100% {
+      transform: translate(-50%, -100px) scale(1.2);
+      opacity: 0;
+    }
+  }
+</style>
+
+<script>
+  let count = 0;
+  const countEl = document.getElementById('count');
+  const muyuBtn = document.getElementById('muyu');
+  const textContainer = document.getElementById('click-text-container');
+
+  // Load from storage
+  const saved = localStorage.getItem('muyu_count');
+  if (saved) {
+    count = parseInt(saved, 10);
+    if(countEl) countEl.innerText = count.toString();
+  }
+
+  // Audio Context
+  let audioCtx;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playSound() {
+    if (!audioCtx) return;
+
+    const osc = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+
+    osc.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    // Wood block sound synthesis
+    osc.type = 'sine';
+    // Frequency drops slightly to simulate thud
+    osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1);
+
+    // Envelope
+    gainNode.gain.setValueAtTime(1, audioCtx.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.15);
+  }
+
+  function trigger() {
+    initAudio();
+    playSound();
+
+    // Update count
+    count++;
+    if(countEl) countEl.innerText = count.toString();
+    localStorage.setItem('muyu_count', count.toString());
+
+    // Animation Effect
+    if (muyuBtn) {
+        muyuBtn.classList.remove('active');
+        // Trigger reflow
+        void muyuBtn.offsetWidth;
+        muyuBtn.classList.add('active');
+        setTimeout(() => muyuBtn.classList.remove('active'), 100);
+    }
+
+    // Floating Text
+    const text = document.createElement('div');
+    text.className = 'floating-text';
+    text.innerText = '功德 +1';
+    textContainer?.appendChild(text);
+
+    setTimeout(() => {
+      text.remove();
+    }, 1000);
+  }
+
+  // Click Handler
+  muyuBtn?.addEventListener('mousedown', (e) => {
+      // Prevent default to avoid double tap issues on some devices
+      if(e.detail > 1) e.preventDefault();
+      trigger();
+  });
+
+  // Touch support
+  muyuBtn?.addEventListener('touchstart', (e) => {
+      e.preventDefault(); // Stop mouse emulation
+      trigger();
+  }, { passive: false });
+
+
+  // Keyboard support
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault(); // Prevent scrolling
+      trigger();
+    }
+  });
+</script>
