@@ -1,0 +1,209 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <div class="muyu-container">
+    <div class="counter-container">
+      <div id="count" class="count">0</div>
+      <div class="label">功德</div>
+    </div>
+
+    <div class="fish-wrapper">
+      <div id="fish" class="fish" role="button" tabindex="0">
+        <!-- Simplified Wooden Fish SVG -->
+        <svg viewBox="0 0 200 170" xmlns="http://www.w3.org/2000/svg" class="fish-svg">
+           <path d="M100 160 C 40 160, 10 120, 10 80 C 10 30, 50 10, 100 10 C 150 10, 190 30, 190 80 C 190 120, 160 160, 100 160 Z" fill="#D35400" stroke="#A04000" stroke-width="5"/>
+           <path d="M 30 80 Q 100 80 170 80" fill="none" stroke="#5E2605" stroke-width="8" stroke-linecap="round" />
+           <circle cx="140" cy="50" r="10" fill="#5E2605" />
+           <path d="M 120 160 L 140 140" stroke="#5E2605" stroke-width="5" />
+        </svg>
+        <div class="stick"></div>
+      </div>
+    </div>
+
+    <div class="instructions">
+      <p>点击屏幕或按下空格键积攒功德</p>
+    </div>
+  </div>
+</Layout>
+
+<style>
+  .muyu-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 80vh;
+    text-align: center;
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  .counter-container {
+    margin-bottom: 2rem;
+  }
+
+  .count {
+    font-size: 4rem;
+    font-weight: bold;
+    font-family: monospace;
+  }
+
+  .label {
+    font-size: 1.2rem;
+    opacity: 0.8;
+  }
+
+  .fish-wrapper {
+    position: relative;
+    cursor: pointer;
+  }
+
+  .fish {
+    width: 200px;
+    height: 170px;
+    transition: transform 0.1s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .fish:active, .fish.active {
+    transform: scale(0.95);
+  }
+
+  .fish-svg {
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 10px 10px rgba(0,0,0,0.3));
+  }
+
+  .instructions {
+    margin-top: 3rem;
+    opacity: 0.6;
+    font-size: 0.9rem;
+  }
+
+  /* Floating Text Animation */
+  :global(.merit-text) {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    transform: translateX(-50%);
+    font-size: 1.5rem;
+    font-weight: bold;
+    pointer-events: none;
+    animation: floatUp 1s ease-out forwards;
+    color: #fff; /* Default for dark mode */
+  }
+
+  html:not(.dark) :global(.merit-text) {
+    color: #333;
+  }
+
+  @keyframes floatUp {
+    0% {
+      opacity: 1;
+      transform: translate(-50%, -20px) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -100px) scale(1.2);
+    }
+  }
+</style>
+
+<script>
+  // Game Logic
+  let count = parseInt(localStorage.getItem('muyu_count') || '0');
+  const countEl = document.getElementById('count');
+  const fishEl = document.getElementById('fish');
+
+  if (countEl) countEl.innerText = count.toString();
+
+  // Audio Context
+  let audioCtx: AudioContext | null = null;
+
+  function initAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
+      if (AudioContext) {
+        audioCtx = new AudioContext();
+      }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playSound() {
+    initAudio();
+    if (!audioCtx) return;
+
+    const oscillator = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+
+    oscillator.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    // Simulated Woodblock sound
+    // High pitch that drops quickly
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(800, audioCtx.currentTime);
+    oscillator.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1);
+
+    // Envelope
+    gainNode.gain.setValueAtTime(1, audioCtx.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+
+    oscillator.start();
+    oscillator.stop(audioCtx.currentTime + 0.1);
+  }
+
+  function showFloatingText() {
+    const text = document.createElement('div');
+    text.className = 'merit-text';
+    text.innerText = '功德 +1';
+
+    const wrapper = document.querySelector('.fish-wrapper');
+    if (wrapper) {
+        wrapper.appendChild(text);
+        // Clean up after animation
+        setTimeout(() => {
+        text.remove();
+        }, 1000);
+    }
+  }
+
+  function knock() {
+    // Increment
+    count++;
+    if (countEl) countEl.innerText = count.toString();
+    localStorage.setItem('muyu_count', count.toString());
+
+    // Effects
+    playSound();
+    showFloatingText();
+
+    // Animation trigger (manual class toggle for keyboard support)
+    fishEl?.classList.add('active');
+    setTimeout(() => {
+        fishEl?.classList.remove('active');
+    }, 100);
+  }
+
+  // Event Listeners
+  if (fishEl) {
+    fishEl.addEventListener('click', (e) => {
+        // Prevent double firing on some touch devices
+        knock();
+    });
+
+    // Keyboard support
+    document.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+            e.preventDefault(); // Prevent scrolling
+            knock();
+        }
+    });
+  }
+</script>
