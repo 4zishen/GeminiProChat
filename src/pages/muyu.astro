@@ -1,0 +1,181 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼 - Electronic Wooden Fish">
+  <div class="h-screen w-full flex flex-col items-center justify-center bg-[#212129] text-white overflow-hidden relative select-none" id="app-container">
+
+    <!-- Header / Counter -->
+    <div class="absolute top-20 flex flex-col items-center gap-2 z-10">
+      <h1 class="text-4xl font-bold tracking-wider" id="merit-count">0</h1>
+      <p class="text-gray-400 text-sm">功德 (Merit)</p>
+    </div>
+
+    <!-- Wooden Fish Container -->
+    <div class="relative cursor-pointer transition-transform duration-100 active:scale-95" id="fish-btn">
+      <!-- Simple SVG Wooden Fish representation -->
+      <svg width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-64 h-64 md:w-80 md:h-80 drop-shadow-2xl">
+        <!-- Main Body -->
+        <path d="M100 20C55.8172 20 20 55.8172 20 100C20 144.183 55.8172 180 100 180C144.183 180 180 144.183 180 100C180 55.8172 144.183 20 100 20Z" fill="#D97706" stroke="#B45309" stroke-width="8"/>
+        <!-- Highlight -->
+        <path d="M50 60C50 60 70 40 100 40" stroke="#F59E0B" stroke-width="4" stroke-linecap="round"/>
+        <!-- Mouth / Slit -->
+        <path d="M30 100H170" stroke="#78350F" stroke-width="8" stroke-linecap="round"/>
+        <circle cx="50" cy="100" r="15" fill="#212129"/>
+        <circle cx="150" cy="100" r="15" fill="#212129"/>
+        <!-- Eye stylized -->
+        <circle cx="100" cy="80" r="10" fill="#78350F"/>
+      </svg>
+
+      <!-- Ripple effect container (optional) -->
+    </div>
+
+    <div class="absolute bottom-10 text-gray-500 text-xs">
+      <p>点击屏幕或按下空格键积攒功德</p>
+      <p>Click or Press Space to accumulate merit</p>
+    </div>
+
+  </div>
+</Layout>
+
+<style>
+  /* Floating text animation */
+  :global(.floating-text) {
+    position: absolute;
+    color: white;
+    font-size: 1.5rem;
+    font-weight: bold;
+    pointer-events: none;
+    animation: floatUp 1s ease-out forwards;
+    left: 50%;
+    top: 40%; /* Start roughly near the fish */
+    transform: translateX(-50%);
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+  }
+
+  @keyframes floatUp {
+    0% {
+      transform: translate(-50%, 0) scale(1);
+      opacity: 1;
+    }
+    100% {
+      transform: translate(-50%, -100px) scale(1.2);
+      opacity: 0;
+    }
+  }
+
+  /* Beat animation for the fish on hit */
+  .hit {
+    transform: scale(0.90);
+  }
+</style>
+
+<script>
+  let merit = 0;
+  const meritElement = document.getElementById('merit-count');
+  const fishBtn = document.getElementById('fish-btn');
+  const appContainer = document.getElementById('app-container');
+
+  // Load from local storage
+  if (localStorage.getItem('merit_count')) {
+    merit = parseInt(localStorage.getItem('merit_count') || '0', 10);
+    if (meritElement) meritElement.innerText = merit.toString();
+  }
+
+  // Audio Context Setup
+  let audioCtx: AudioContext | null = null;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playKnockSound() {
+    if (!audioCtx) initAudio();
+    if (!audioCtx) return;
+
+    const t = audioCtx.currentTime;
+    const oscillator = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+
+    // Wooden fish sound synthesis
+    // A wooden block sound is largely a short burst of sine/triangle wave with rapid decay
+    oscillator.type = 'sine';
+
+    // Frequency pitch drop for "thud" effect
+    oscillator.frequency.setValueAtTime(800, t);
+    oscillator.frequency.exponentialRampToValueAtTime(100, t + 0.1);
+
+    // Amplitude envelope
+    gainNode.gain.setValueAtTime(1, t);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, t + 0.1);
+
+    oscillator.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    oscillator.start(t);
+    oscillator.stop(t + 0.15);
+  }
+
+  function spawnFloatingText() {
+    const text = document.createElement('div');
+    text.innerText = '功德 +1';
+    text.className = 'floating-text';
+
+    // Randomize slight horizontal position
+    const randomX = (Math.random() - 0.5) * 40;
+    text.style.transform = `translate(calc(-50% + ${randomX}px), 0)`;
+
+    // Append to container (using appContainer to avoid layout shifts in flex)
+    // Actually, stick it relative to the fish or center screen
+    appContainer?.appendChild(text);
+
+    // Cleanup
+    setTimeout(() => {
+      text.remove();
+    }, 1000);
+  }
+
+  function trigger() {
+    // 1. Logic
+    merit++;
+    if (meritElement) meritElement.innerText = merit.toString();
+    localStorage.setItem('merit_count', merit.toString());
+
+    // 2. Audio
+    playKnockSound();
+
+    // 3. Visual
+    spawnFloatingText();
+
+    // CSS Animation trigger via class (optional if active:scale is not enough)
+    fishBtn?.classList.remove('hit');
+    void fishBtn?.offsetWidth; // trigger reflow
+    fishBtn?.classList.add('hit');
+  }
+
+  // Event Listeners
+  fishBtn?.addEventListener('click', (e) => {
+    // Prevent double firing if touch triggers click
+    // e.preventDefault();
+    trigger();
+  });
+
+  // Spacebar support
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault(); // Prevent scroll
+      trigger();
+    }
+  });
+
+  // Clean up animation class after it runs (0.1s matches css transition)
+  fishBtn?.addEventListener('transitionend', () => {
+    fishBtn.classList.remove('hit');
+  });
+
+</script>
