@@ -1,0 +1,170 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <div class="flex flex-col items-center justify-center min-h-screen select-none overflow-hidden">
+    <div class="text-6xl font-bold mb-4" id="count">0</div>
+    <div class="text-2xl mb-12">功德</div>
+
+    <div id="muyu" class="cursor-pointer relative z-10 p-4 rounded-full active:scale-95 transition-transform duration-100 ease-in-out hover:scale-105">
+      <!-- Wooden Fish SVG -->
+      <svg width="250" height="250" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" class="drop-shadow-xl">
+        <path fill="#e0a060" d="M128 448c0-176.736 143.264-320 320-320s320 143.264 320 320-143.264 320-320 320-320-143.264-320-320z"/>
+        <path fill="#c08040" d="M896 448c0-176.736-143.264-320-320-320v640c176.736 0 320-143.264 320-320z"/>
+        <circle cx="320" cy="448" r="64" fill="#333" opacity="0.8"/>
+        <rect x="50" y="420" width="80" height="56" rx="10" fill="#333" opacity="0.8"/>
+        <!-- Detail lines for wood texture suggestion -->
+         <path stroke="#b07030" stroke-width="10" fill="none" d="M250 250 Q 448 150 650 250" opacity="0.5"/>
+         <path stroke="#b07030" stroke-width="10" fill="none" d="M250 650 Q 448 750 650 650" opacity="0.5"/>
+      </svg>
+    </div>
+
+    <div class="mt-16 text-gray-500 text-sm animate-pulse">按下空格键或点击积攒功德</div>
+  </div>
+</Layout>
+
+<script>
+  let count = parseInt(localStorage.getItem('muyu_count') || '0');
+  const countEl = document.getElementById('count');
+  const muyuEl = document.getElementById('muyu');
+
+  if (countEl) countEl.innerText = count.toString();
+
+  // Audio Setup
+  const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
+  let audioCtx: AudioContext;
+
+  async function playSound() {
+    if (!audioCtx) {
+      audioCtx = new AudioContext();
+    }
+    if (audioCtx.state === 'suspended') {
+      await audioCtx.resume();
+    }
+
+    const t = audioCtx.currentTime;
+
+    // Impact sound (high pitch click)
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    // Wooden block sound simulation
+    // A wooden block has a short attack and decay, with a few overtones but mostly a primary resonance.
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(800, t);
+    osc.frequency.exponentialRampToValueAtTime(300, t + 0.1);
+
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(1, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.15);
+
+    osc.start(t);
+    osc.stop(t + 0.15);
+
+    // Add a second lower oscillator for body/resonance
+    const osc2 = audioCtx.createOscillator();
+    const gain2 = audioCtx.createGain();
+    osc2.connect(gain2);
+    gain2.connect(audioCtx.destination);
+
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(400, t);
+
+    gain2.gain.setValueAtTime(0, t);
+    gain2.gain.linearRampToValueAtTime(0.5, t + 0.01);
+    gain2.gain.exponentialRampToValueAtTime(0.01, t + 0.2);
+
+    osc2.start(t);
+    osc2.stop(t + 0.2);
+  }
+
+  function knock() {
+    count++;
+    if (countEl) countEl.innerText = count.toString();
+    localStorage.setItem('muyu_count', count.toString());
+
+    playSound();
+    animateMuyu();
+    showMerit();
+  }
+
+  function animateMuyu() {
+    muyuEl?.classList.remove('active:scale-95'); // Reset simple active state if needed, though CSS handles it mostly
+    // We can add a JS driven animation class if we want more control than CSS active
+    muyuEl?.animate([
+      { transform: 'scale(0.95)' },
+      { transform: 'scale(1)' }
+    ], {
+      duration: 100,
+      easing: 'ease-out'
+    });
+  }
+
+  function showMerit() {
+    if (!muyuEl) return;
+    const el = document.createElement('div');
+    el.innerText = '功德 +1';
+    el.className = 'fixed text-xl font-bold opacity-0 pointer-events-none select-none';
+    // Use a color that works on light background, or variable.
+    // Since layout is light by default, we use a dark color or the theme var.
+    // However, inline style overrides classes. Let's use the class for color.
+    // el.style.color = '#fff';
+    // Using inline style for animation keyframes is tricky, better use a class.
+    el.classList.add('merit-float');
+
+    const rect = muyuEl.getBoundingClientRect();
+    const startX = rect.left + rect.width / 2;
+    const startY = rect.top;
+
+    el.style.left = `${startX}px`;
+    el.style.top = `${startY}px`;
+    el.style.transform = 'translate(-50%, 0)';
+
+    document.body.appendChild(el);
+
+    // Remove after animation
+    setTimeout(() => el.remove(), 1000);
+  }
+
+  muyuEl?.addEventListener('mousedown', (e) => {
+    // Prevent default to avoid selection
+    e.preventDefault();
+    knock();
+  });
+
+  // Touch support
+  muyuEl?.addEventListener('touchstart', (e) => {
+    e.preventDefault(); // prevents mouse emulation
+    knock();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault(); // prevent scrolling
+      knock();
+    }
+  });
+</script>
+
+<style is:global>
+  .merit-float {
+    animation: float-up-fade 0.8s ease-out forwards;
+    z-index: 50;
+    color: var(--c-fg); /* Use theme foreground color */
+  }
+
+  @keyframes float-up-fade {
+    0% {
+      opacity: 1;
+      transform: translate(-50%, -20px) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -100px) scale(1.2);
+    }
+  }
+</style>
