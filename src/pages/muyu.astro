@@ -1,0 +1,165 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <main class="h-screen w-screen bg-black text-white flex flex-col items-center justify-center overflow-hidden select-none touch-manipulation">
+    <div class="absolute top-10 text-center">
+      <h1 class="text-3xl font-bold mb-2">电子木鱼</h1>
+      <p class="text-gray-400 text-sm">敲电子木鱼，见机甲佛祖，修赛博真经</p>
+    </div>
+
+    <div class="flex flex-col items-center justify-center flex-1 w-full">
+      <div class="mb-12 text-center">
+        <span id="counter" class="text-6xl font-mono font-bold">0</span>
+        <div class="text-gray-500 mt-2">功德</div>
+      </div>
+
+      <div class="relative cursor-pointer transition-transform active:scale-95" id="muyu-container">
+        <!-- SVG Wooden Fish Representation -->
+        <svg id="muyu-svg" width="200" height="200" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" class="fill-orange-600 hover:fill-orange-500 transition-colors duration-200">
+           <!-- Simplified path resembling a wooden fish/block -->
+           <path d="M512 64C264.6 64 64 264.6 64 512s200.6 448 448 448 448-200.6 448-448S759.4 64 512 64zm0 820c-205.4 0-372-166.6-372-372s166.6-372 372-372 372 166.6 372 372-166.6 372-372 372z" opacity="0.1"/>
+           <path d="M512 140c-205.2 0-372 166.8-372 372s166.8 372 372 372 372-166.8 372-372-166.8-372-372-372zm0 680c-170.1 0-308-137.9-308-308s137.9-308 308-308 308 137.9 308 308-137.9 308-308 308z"/>
+           <path d="M720 480H304c-17.7 0-32 14.3-32 32s14.3 32 32 32h416c17.7 0 32-14.3 32-32s-14.3-32-32-32z"/>
+           <path d="M600 360H424c-17.7 0-32 14.3-32 32s14.3 32 32 32h176c17.7 0 32-14.3 32-32s-14.3-32-32-32z"/>
+           <!-- A stick/mallet representation (optional, maybe just the block is enough for simplicity) -->
+        </svg>
+      </div>
+
+      <p class="mt-16 text-gray-500 text-sm animate-pulse">
+        按下空格键或点击积攒功德
+      </p>
+    </div>
+  </main>
+
+  <script>
+    // Initialize state
+    let count = parseInt(localStorage.getItem('muyu_count') || '0');
+    const counterEl = document.getElementById('counter');
+    const container = document.getElementById('muyu-container');
+    const svg = document.getElementById('muyu-svg');
+
+    // Update display immediately
+    if (counterEl) counterEl.innerText = count.toString();
+
+    // Audio Context Setup
+    const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
+    let audioCtx: AudioContext;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playSound() {
+      if (!audioCtx) initAudio();
+
+      const oscillator = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+
+      oscillator.type = 'sine'; // Sine wave for a soft wood block sound
+      // Frequency simulation of a wood block (starting high, dropping slightly)
+      oscillator.frequency.setValueAtTime(800, audioCtx.currentTime);
+      oscillator.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1);
+
+      // Envelope for the "tok" sound
+      gainNode.gain.setValueAtTime(1, audioCtx.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+
+      oscillator.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+
+      oscillator.start();
+      oscillator.stop(audioCtx.currentTime + 0.1);
+    }
+
+    function createFloatingText() {
+      const text = document.createElement('div');
+      text.innerText = '功德 +1';
+      text.className = 'absolute text-white font-bold text-xl pointer-events-none animate-float-up select-none';
+
+      // Random position slightly around the center
+      const rect = container?.getBoundingClientRect();
+      if (rect) {
+        // Center relative to the container
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top;
+
+        // Add some randomness
+        const randomX = (Math.random() - 0.5) * 40;
+
+        text.style.left = `${centerX + randomX}px`;
+        text.style.top = `${centerY}px`;
+      }
+
+      document.body.appendChild(text);
+
+      // Remove after animation
+      setTimeout(() => {
+        text.remove();
+      }, 1000);
+    }
+
+    function knock() {
+      // 1. Logic
+      count++;
+      if (counterEl) counterEl.innerText = count.toString();
+      localStorage.setItem('muyu_count', count.toString());
+
+      // 2. Audio
+      playSound();
+
+      // 3. Visuals
+      createFloatingText();
+
+      // Animation trigger (manual class toggle if active:scale doesn't catch keydown)
+      if (svg) {
+        svg.style.transform = 'scale(0.95)';
+        setTimeout(() => svg.style.transform = 'scale(1)', 50);
+      }
+    }
+
+    // Event Listeners
+    container?.addEventListener('click', (e) => {
+      // Prevent double firing if on touch device causing click
+      knock();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault(); // Prevent scrolling
+        knock();
+      }
+    });
+
+    // Handle touch separately to avoid delay? Click usually suffices for simple apps,
+    // but touchstart is more responsive.
+    // For now, click is fine.
+
+  </script>
+
+  <style is:global>
+    @keyframes float-up {
+      0% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(-50px) scale(1.2);
+      }
+    }
+
+    .animate-float-up {
+      animation: float-up 0.8s ease-out forwards;
+      /* Fixed positioning to ensure it floats on top of everything */
+      position: fixed;
+      z-index: 50;
+    }
+  </style>
+</Layout>
