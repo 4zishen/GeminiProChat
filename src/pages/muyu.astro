@@ -1,0 +1,152 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <main class="h-screen flex flex-col items-center justify-center select-none overflow-hidden relative" style="padding-top: 0;">
+    <div class="fixed top-20 text-4xl font-bold flex flex-col items-center">
+      <div class="text-6xl mb-2" id="counter">0</div>
+      <div class="text-xl opacity-60">功德</div>
+    </div>
+
+    <div id="muyu-container" class="cursor-pointer transition-transform duration-100 ease-in-out active:scale-95 relative z-10 p-4">
+       <!-- Simple Wooden Fish SVG representation -->
+       <svg width="240" height="240" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" fill="currentColor">
+         <path d="M512 64C264.6 64 64 264.6 64 512s200.6 448 448 448 448-200.6 448-448S759.4 64 512 64zm0 820c-205.4 0-372-166.6-372-372s166.6-372 372-372 372 166.6 372 372-166.6 372-372 372z" opacity="0.4"/>
+         <path d="M512 140c-205.4 0-372 166.6-372 372s166.6 372 372 372 372-166.6 372-372-166.6-372-372-372zm0 660c-159 0-288-129-288-288s129-288 288-288 288 129 288 288-129 288-288 288z" />
+         <!-- Stylized 'mouth' or slit -->
+         <path d="M512 350c-20 0-40 10-50 30l-60 120c-5 10-5 20 0 30s15 15 25 10l170-60c15-5 25-20 20-35s-15-25-30-20l-120 40 45-90c5-10 0-25-10-30s-10-5-10 5z" />
+       </svg>
+    </div>
+
+    <div class="fixed bottom-20 text-gray-500 text-sm">
+      点击或按空格积攒功德
+    </div>
+  </main>
+</Layout>
+
+<script>
+  // DOM Elements
+  const counterEl = document.getElementById('counter');
+  const containerEl = document.getElementById('muyu-container');
+
+  // State
+  let count = parseInt(localStorage.getItem('muyu_count') || '0');
+
+  // Init
+  if (counterEl) counterEl.textContent = count.toString();
+
+  // Audio Context
+  let audioCtx;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playSound() {
+    initAudio();
+    if (!audioCtx) return;
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    // Wood block sound synthesis
+    // High initial pitch dropping quickly to simulate a strike
+    const now = audioCtx.currentTime;
+
+    // Tone 1: The "Tok"
+    osc.frequency.setValueAtTime(800, now);
+    osc.frequency.exponentialRampToValueAtTime(150, now + 0.05);
+
+    // Envelope: Sharp attack, quick decay
+    gain.gain.setValueAtTime(1.0, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+
+    osc.type = 'sine';
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
+
+  function showFloatingText(x: number, y: number) {
+    const el = document.createElement('div');
+    el.textContent = '功德 +1';
+    el.className = 'fixed text-xl font-bold pointer-events-none text-white z-50 animate-float-up';
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.style.transform = 'translate(-50%, -50%)';
+
+    // Inline animation since we might not have the keyframes in global CSS
+    el.animate([
+      { transform: 'translate(-50%, -50%) scale(0.8)', opacity: 1 },
+      { transform: 'translate(-50%, -150%) scale(1.2)', opacity: 0 }
+    ], {
+      duration: 800,
+      easing: 'ease-out'
+    }).onfinish = () => el.remove();
+
+    document.body.appendChild(el);
+  }
+
+  function handleClick(e: MouseEvent | KeyboardEvent) {
+    // Increment
+    count++;
+    if (counterEl) counterEl.textContent = count.toString();
+    localStorage.setItem('muyu_count', count.toString());
+
+    // Sound
+    playSound();
+
+    // Visuals
+    // If mouse click, position near cursor. If keyboard, position near center/fish.
+    let x, y;
+    if (e instanceof MouseEvent) {
+      x = e.clientX;
+      y = e.clientY - 50;
+    } else {
+      const rect = containerEl?.getBoundingClientRect();
+      if (rect) {
+        x = rect.left + rect.width / 2;
+        y = rect.top;
+      } else {
+        x = window.innerWidth / 2;
+        y = window.innerHeight / 2;
+      }
+    }
+    showFloatingText(x, y);
+
+    // Animate fish scale (handled by active class usually, but let's force a trigger for keyboard)
+    if (e instanceof KeyboardEvent && containerEl) {
+        containerEl.classList.add('scale-95');
+        setTimeout(() => containerEl.classList.remove('scale-95'), 100);
+    }
+  }
+
+  // Event Listeners
+  containerEl?.addEventListener('mousedown', (e) => handleClick(e));
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault(); // Prevent scrolling
+      handleClick(e);
+    }
+  });
+</script>
+
+<style>
+  /* Fallback animation if needed, though using Web Animations API in JS */
+  @keyframes float-up {
+    0% { transform: translate(-50%, -50%) scale(0.8); opacity: 1; }
+    100% { transform: translate(-50%, -150%) scale(1.2); opacity: 0; }
+  }
+  .animate-float-up {
+    animation: float-up 0.8s ease-out forwards;
+  }
+</style>
