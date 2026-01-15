@@ -1,0 +1,185 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <main class="h-screen w-full flex flex-col items-center justify-center bg-[#1a1a1a] text-white overflow-hidden relative selection:bg-transparent">
+
+    <!-- Count Display -->
+    <div class="absolute top-20 text-center">
+      <h1 class="text-4xl font-bold mb-2">电子木鱼</h1>
+      <p class="text-xl opacity-80">今日功德: <span id="count">0</span></p>
+    </div>
+
+    <!-- Floating Text Container -->
+    <div id="effects-container" class="absolute inset-0 pointer-events-none z-10"></div>
+
+    <!-- Wooden Fish Button -->
+    <button
+      id="muyu-btn"
+      class="relative z-20 focus:outline-none transform active:scale-95 transition-transform duration-75 cursor-pointer touch-manipulation"
+      title="点击积攒功德"
+    >
+      <!-- Simple SVG Wooden Fish -->
+      <svg width="240" height="240" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Main body -->
+        <path d="M100 180C144.183 180 180 144.183 180 100C180 55.8172 144.183 20 100 20C55.8172 20 20 55.8172 20 100C20 144.183 55.8172 180 100 180Z" fill="#D97706"/>
+        <path d="M100 180C144.183 180 180 144.183 180 100C180 55.8172 144.183 20 100 20C55.8172 20 20 55.8172 20 100C20 144.183 55.8172 180 100 180Z" fill="url(#paint0_radial_1_2)"/>
+
+        <!-- Opening/Mouth slit - Stylized -->
+        <path d="M160 100C160 100 130 110 100 110C70 110 40 100 40 100" stroke="#78350F" stroke-width="8" stroke-linecap="round"/>
+        <circle cx="60" cy="80" r="10" fill="#78350F" fill-opacity="0.8"/>
+        <circle cx="140" cy="80" r="10" fill="#78350F" fill-opacity="0.8"/>
+
+        <!-- Highlight -->
+        <path d="M60 50C70 40 90 35 110 40" stroke="white" stroke-width="4" stroke-opacity="0.3" stroke-linecap="round"/>
+
+        <defs>
+          <radialGradient id="paint0_radial_1_2" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(70 70) rotate(51) scale(140)">
+            <stop stop-color="#F59E0B"/>
+            <stop offset="1" stop-color="#B45309"/>
+          </radialGradient>
+        </defs>
+      </svg>
+    </button>
+
+    <div class="absolute bottom-10 text-sm opacity-50">
+      点击或按空格键
+    </div>
+  </main>
+</Layout>
+
+<script>
+  let count = 0;
+  const countEl = document.getElementById('count');
+  const btn = document.getElementById('muyu-btn');
+  const effectsContainer = document.getElementById('effects-container');
+
+  // Load from storage
+  const saved = localStorage.getItem('muyu_count');
+  if (saved) {
+    count = parseInt(saved, 10);
+    if(countEl) countEl.innerText = count.toString();
+  }
+
+  // Audio Context
+  let audioCtx;
+
+  function initAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window['webkitAudioContext'];
+      if (AudioContext) {
+        audioCtx = new AudioContext();
+      }
+    }
+  }
+
+  function playSound() {
+    if (!audioCtx) initAudio();
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+
+    const osc = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+
+    osc.type = 'triangle'; // Wood-like quality usually works well with sine or triangle with specific envelope
+    osc.frequency.setValueAtTime(800, audioCtx.currentTime); // Base pitch
+    osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1); // Pitch drop
+
+    gainNode.gain.setValueAtTime(1, audioCtx.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15); // Quick decay
+
+    osc.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.15);
+  }
+
+  function showText() {
+    const el = document.createElement('div');
+    el.textContent = '功德 +1';
+    el.className = 'absolute text-yellow-300 font-bold text-xl pointer-events-none select-none animate-float-up';
+
+    // Random position near center
+    const rect = btn.getBoundingClientRect();
+    // Center of button
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+
+    // Add some randomness
+    const randomX = (Math.random() - 0.5) * 60;
+    const randomY = (Math.random() - 0.5) * 20;
+
+    el.style.left = `${cx + randomX}px`;
+    el.style.top = `${cy - 100 + randomY}px`; // Start slightly above
+
+    effectsContainer.appendChild(el);
+
+    // Remove after animation
+    setTimeout(() => {
+      el.remove();
+    }, 1000);
+  }
+
+  function hit() {
+    // Logic
+    count++;
+    if(countEl) countEl.innerText = count.toString();
+    localStorage.setItem('muyu_count', count.toString());
+
+    // Audio
+    try {
+        playSound();
+    } catch (e) {
+        console.error("Audio error", e);
+    }
+
+    // Visual
+    showText();
+  }
+
+  // Listeners
+  if (btn) {
+    btn.addEventListener('click', hit);
+    btn.addEventListener('touchstart', (e) => {
+        // Prevent double fire on some touch devices if they emit click too
+        e.preventDefault();
+        hit();
+        // Trigger the active state manually for touch feedback if needed
+        btn.classList.add('scale-95');
+        setTimeout(() => btn.classList.remove('scale-95'), 75);
+    });
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault(); // Prevent scrolling
+      hit();
+      // Simulate button press visual
+      if (btn) {
+          btn.classList.add('scale-95');
+          setTimeout(() => btn.classList.remove('scale-95'), 75);
+      }
+    }
+  });
+
+</script>
+
+<style is:global>
+  @keyframes float-up {
+    0% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-50px) scale(1.2);
+    }
+  }
+
+  .animate-float-up {
+    animation: float-up 0.8s ease-out forwards;
+  }
+</style>
