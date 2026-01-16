@@ -1,0 +1,169 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼 (Electronic Wooden Fish)">
+  <main class="h-screen w-full bg-black text-white flex flex-col items-center justify-center overflow-hidden select-none">
+    <div class="absolute top-10 text-center z-10">
+      <h1 class="text-3xl font-bold mb-2 text-gray-200">电子木鱼</h1>
+      <p class="text-gray-400 text-sm">积累功德 (Merit): <span id="counter" class="text-2xl font-mono text-yellow-400">0</span></p>
+    </div>
+
+    <div class="relative group cursor-pointer" id="muyu-container">
+      <!-- Wooden Fish SVG -->
+      <svg id="muyu-svg" viewBox="0 0 200 200" class="w-64 h-64 text-orange-600 fill-current transition-transform duration-100 ease-in-out transform active:scale-95">
+        <!-- Body of the wooden fish -->
+        <path d="M100 20C60 20 30 50 30 90C30 140 60 180 100 180C140 180 170 140 170 90C170 50 140 20 100 20ZM100 160C70 160 50 130 50 90C50 60 70 40 100 40C130 40 150 60 150 90C150 130 130 160 100 160Z" opacity="0.9" />
+        <path d="M100 160C70 160 50 130 50 90C50 60 70 40 100 40C130 40 150 60 150 90C150 130 130 160 100 160Z" fill="#331a00" />
+        <!-- Highlight -->
+        <path d="M70 60 Q 100 30 130 60" stroke="#5c3a1e" stroke-width="5" fill="none" opacity="0.5"/>
+        <!-- The slit/opening characteristic of a wooden fish -->
+        <path d="M60 90 Q 100 120 140 90" stroke="#1a0d00" stroke-width="8" fill="none" stroke-linecap="round"/>
+        <!-- Mallet hit area hint -->
+        <circle cx="100" cy="80" r="15" fill="#5c3a1e" opacity="0.3" />
+      </svg>
+
+      <!-- Stick/Mallet (Visual only, animated via CSS if needed, but for now we rely on the fish animation) -->
+    </div>
+
+    <div class="absolute bottom-10 text-gray-500 text-xs">
+      <p>点击屏幕或按下空格键敲击 (Click or Space)</p>
+    </div>
+  </main>
+
+  <style>
+    /* Animation for the floating text */
+    @keyframes floatUp {
+      0% { transform: translateY(0) scale(1); opacity: 1; }
+      100% { transform: translateY(-50px) scale(1.2); opacity: 0; }
+    }
+
+    .floating-text {
+      position: absolute;
+      top: 40%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: white;
+      font-weight: bold;
+      font-size: 1.5rem;
+      pointer-events: none;
+      animation: floatUp 1s ease-out forwards;
+      white-space: nowrap;
+      z-index: 20;
+    }
+  </style>
+
+  <script>
+    // Audio Context Setup
+    let audioCtx;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          audioCtx = new AudioContext();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playSound() {
+      initAudio();
+      if (!audioCtx) return;
+
+      const oscillator = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+
+      // Filter to make it sound more wooden (low pass)
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 800;
+
+      oscillator.type = 'triangle'; // Triangle wave has some harmonics but is softer than square
+      oscillator.frequency.setValueAtTime(150, audioCtx.currentTime); // Lower pitch
+      oscillator.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1); // Pitch drop
+
+      // Volume envelope (Attack, Decay)
+      gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+      gainNode.gain.linearRampToValueAtTime(1, audioCtx.currentTime + 0.01); // Sharp attack
+      gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3); // Short decay
+
+      // Connect: Osc -> Filter -> Gain -> Out
+      oscillator.connect(filter);
+      filter.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+
+      oscillator.start();
+      oscillator.stop(audioCtx.currentTime + 0.3);
+    }
+
+    // Logic
+    const counterEl = document.getElementById('counter');
+    const container = document.getElementById('muyu-container');
+    const svg = document.getElementById('muyu-svg');
+
+    let stored = localStorage.getItem('muyu_count');
+    let count = parseInt(stored || '0');
+    if (isNaN(count)) count = 0;
+    counterEl.innerText = count.toString();
+
+    function knock(e) {
+      // Prevent double firing if handled by touch and click
+      if (e && e.type === 'keydown' && e.code !== 'Space') return;
+      if (e && e.type === 'keydown') e.preventDefault(); // Prevent scrolling on space
+
+      // Audio
+      playSound();
+
+      // Counter
+      count++;
+      counterEl.innerText = count.toString();
+      localStorage.setItem('muyu_count', count.toString());
+
+      // Visual Animation (SVG scale)
+      svg.classList.remove('active:scale-95'); // Reset CSS active state helper if using JS trigger
+      svg.style.transform = 'scale(0.95)';
+      setTimeout(() => svg.style.transform = 'scale(1)', 50);
+
+      // Floating Text
+      const text = document.createElement('div');
+      text.className = 'floating-text';
+      text.innerText = '功德 +1';
+
+      // Position text near the click or center if keypress
+      // If we want it exactly where clicked:
+      // if (e && e.clientX) { ... }
+      // But standard wooden fish apps usually just float from the fish center.
+      // The CSS .floating-text handles centering on the container.
+
+      // Since .floating-text is absolute, we append to the container which needs to be relative
+      // Actually, better to append to body or main and position absolute relative to viewport or specific area
+      // Let's position it relative to the container.
+      // We need to adjust the CSS left/top to be dynamic if we want randomness,
+      // but centering is fine.
+
+      container.appendChild(text);
+
+      // Cleanup text
+      setTimeout(() => {
+        text.remove();
+      }, 1000);
+    }
+
+    // Event Listeners
+    container.addEventListener('mousedown', knock);
+    container.addEventListener('touchstart', (e) => {
+       e.preventDefault(); // Stop mouse emulation
+       knock(e);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        knock(e);
+      }
+    });
+
+  </script>
+</Layout>
