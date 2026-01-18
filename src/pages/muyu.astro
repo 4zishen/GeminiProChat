@@ -1,0 +1,160 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <div class="min-h-[80vh] flex flex-col items-center justify-center select-none">
+    <div class="text-4xl font-bold mb-8 transition-colors duration-300 dark:text-gray-200 text-gray-800">
+      功德: <span id="count">0</span>
+    </div>
+
+    <div class="relative group cursor-pointer" id="muyu-container">
+      <!-- Floating text container -->
+      <div id="float-container" class="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full pointer-events-none overflow-visible"></div>
+
+      <!-- Wooden Fish SVG -->
+      <svg id="muyu-svg" viewBox="0 0 200 200" class="w-64 h-64 drop-shadow-xl transition-transform duration-100 ease-in-out active:scale-95 transform-origin-center">
+        <!-- Main body -->
+        <path d="M100 180 C 150 180 190 140 190 90 C 190 50 160 20 120 20 C 110 20 100 25 100 25 C 100 25 90 20 80 20 C 40 20 10 50 10 90 C 10 140 50 180 100 180 Z"
+              class="fill-orange-700 dark:fill-orange-800 transition-colors" />
+        <!-- Highlight/Detail -->
+        <path d="M40 90 A 10 10 0 0 0 160 90"
+              class="stroke-orange-900 dark:stroke-orange-950 fill-none stroke-8" stroke-linecap="round" />
+        <!-- Eye-like details -->
+        <circle cx="50" cy="70" r="8" class="fill-orange-900 dark:fill-orange-950" />
+        <circle cx="150" cy="70" r="8" class="fill-orange-900 dark:fill-orange-950" />
+      </svg>
+    </div>
+
+    <p class="mt-12 text-gray-500 dark:text-gray-400 text-sm">
+      点击木鱼或按下空格键积累功德
+    </p>
+  </div>
+</Layout>
+
+<script>
+  let count = 0;
+  const countEl = document.getElementById('count');
+  const muyuSvg = document.getElementById('muyu-svg');
+  const floatContainer = document.getElementById('float-container');
+  let audioContext = null;
+
+  // Initialize count from local storage
+  const storedCount = localStorage.getItem('muyu_count');
+  if (storedCount) {
+    count = parseInt(storedCount, 10);
+    if (countEl) countEl.innerText = count.toString();
+  }
+
+  // Audio setup
+  function initAudio() {
+    if (!audioContext) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) {
+        audioContext = new AudioContext();
+      }
+    }
+    if (audioContext && audioContext.state === 'suspended') {
+      audioContext.resume();
+    }
+  }
+
+  function playSound() {
+    if (!audioContext) initAudio();
+    if (!audioContext) return;
+
+    const oscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+
+    oscillator.type = 'sine';
+    // Wooden fish sound frequency simulation
+    // A mix of frequencies usually sounds better, but simple sine with pitch drop is okay for now
+    oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
+    oscillator.frequency.exponentialRampToValueAtTime(100, audioContext.currentTime + 0.1);
+
+    gainNode.gain.setValueAtTime(1, audioContext.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + 0.1);
+  }
+
+  function trigger() {
+    // Increment count
+    count++;
+    if (countEl) countEl.innerText = count.toString();
+    localStorage.setItem('muyu_count', count.toString());
+
+    // Play sound
+    playSound();
+
+    // Visual: SVG shrink animation (handled by active:scale-95 but we can force a class for keyboard)
+    if (muyuSvg) {
+      muyuSvg.classList.add('scale-95');
+      setTimeout(() => muyuSvg.classList.remove('scale-95'), 100);
+    }
+
+    // Visual: Floating Text
+    const text = document.createElement('div');
+    text.innerText = '功德 +1';
+    text.className = 'absolute top-0 left-1/2 -translate-x-1/2 text-xl font-bold text-orange-600 dark:text-orange-400 pointer-events-none select-none animate-float-up opacity-0 whitespace-nowrap';
+
+    // Randomize slight horizontal position
+    const randomX = (Math.random() - 0.5) * 40;
+    text.style.transform = `translate(calc(-50% + ${randomX}px), 0)`;
+
+    if (floatContainer) {
+      floatContainer.appendChild(text);
+      // Clean up after animation
+      setTimeout(() => {
+        text.remove();
+      }, 1000);
+    }
+  }
+
+  // Event Listeners
+  const container = document.getElementById('muyu-container');
+  if (container) {
+    container.addEventListener('mousedown', (e) => {
+      // Prevent default to avoid double firing on some devices if needed,
+      // but mousedown is better for immediate feedback than click
+      trigger();
+    });
+
+    // Handle touch separately to avoid delay or double tap zoom issues if they arise,
+    // but often mousedown covers mouse, and touchstart covers touch.
+    // For simplicity in this env, we stick to click/mousedown or let the user handle it.
+    // Let's add touchstart for responsiveness on mobile
+    container.addEventListener('touchstart', (e) => {
+      e.preventDefault(); // prevents mouse emulation
+      trigger();
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault(); // Prevent scrolling
+      trigger();
+    }
+  });
+</script>
+
+<style>
+  @keyframes float-up {
+    0% {
+      opacity: 1;
+      transform: translate(calc(-50% + var(--tw-translate-x, 0)), 0) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(calc(-50% + var(--tw-translate-x, 0)), -100px) scale(1.2);
+    }
+  }
+
+  .animate-float-up {
+    animation: float-up 0.8s ease-out forwards;
+  }
+</style>
