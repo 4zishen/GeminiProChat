@@ -1,0 +1,167 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <div class="fixed inset-0 flex flex-col items-center justify-center bg-black text-white select-none overflow-hidden touch-manipulation z-50">
+    <div class="absolute top-10 text-center w-full">
+        <div class="text-4xl font-bold mb-2 tracking-widest flex justify-center gap-2">
+            <span id="count">0</span>
+            <span>功德</span>
+        </div>
+        <div class="text-sm text-gray-400">按下空格键或点击积攒功德</div>
+    </div>
+
+    <div id="muyu" class="relative cursor-pointer transition-transform duration-100 active:scale-95 p-4 rounded-full active:bg-white/5">
+      <!-- Wooden Fish SVG -->
+      <svg width="200" height="200" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" class="fill-current text-white">
+        <!-- A stylized Wooden Fish shape -->
+        <path d="M512 64C264.6 64 64 264.6 64 512c0 247.4 200.6 448 448 448s448-200.6 448-448c0-247.4-200.6-448-448-448zm0 820c-205.4 0-372-166.6-372-372s166.6-372 372-372 372 166.6 372 372-166.6 372-372 372z" fill="#FFFFFF" fill-opacity="0.1"/>
+        <path d="M512 140c-205.4 0-372 166.6-372 372s166.6 372 372 372 372-166.6 372-372-166.6-372-372-372z" fill="#FFFFFF" fill-opacity="0.2"/>
+
+        <!-- The main body -->
+        <path d="M180 500 Q 180 250 512 250 Q 844 250 844 500 Q 844 750 512 750 Q 180 750 180 500" fill="#E5E5E5" />
+
+        <!-- The slit/mouth -->
+        <path d="M280 500 L 744 500" stroke="#000" stroke-width="20" stroke-linecap="round" />
+        <circle cx="650" cy="420" r="25" fill="#000" />
+
+        <!-- Mallet hit area hint -->
+        <circle cx="512" cy="500" r="10" fill="#000" opacity="0.1"/>
+      </svg>
+    </div>
+
+    <div class="absolute bottom-10 text-xs text-gray-500 text-center px-4">
+       敲电子木鱼，见机甲佛祖，修赛博真经
+    </div>
+  </div>
+</Layout>
+
+<script>
+  // DOM Elements
+  const countEl = document.getElementById('count');
+  const muyuEl = document.getElementById('muyu');
+  const container = document.querySelector('.fixed');
+
+  // State
+  let count = parseInt(localStorage.getItem('muyu_count') || '0');
+  countEl.innerText = count.toString();
+
+  // Audio Context
+  let audioCtx: AudioContext | null = null;
+
+  function initAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
+      if (AudioContext) {
+        audioCtx = new AudioContext();
+      }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playSound() {
+    if (!audioCtx) initAudio();
+    if (!audioCtx) return;
+
+    const osc = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+
+    osc.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    // Simulated wooden block sound
+    // High pitch, very short decay
+    const now = audioCtx.currentTime;
+
+    // Frequency sweep for "knock" effect
+    osc.frequency.setValueAtTime(800, now);
+    osc.frequency.exponentialRampToValueAtTime(400, now + 0.1);
+
+    osc.type = 'sine';
+
+    // Envelope
+    gainNode.gain.setValueAtTime(0, now);
+    gainNode.gain.linearRampToValueAtTime(1, now + 0.01);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
+
+  function showFloatingText() {
+    const text = document.createElement('div');
+    text.innerText = '功德 +1';
+    text.className = 'absolute text-white font-bold text-xl pointer-events-none animate-float-up';
+
+    // Randomize position slightly around center
+    // We can position it relative to the fish or the screen center
+    // Since container is centered, let's put it in the center
+    // But we need to use fixed positioning or absolute relative to container
+
+    // Let's position relative to the container center
+    text.style.left = '50%';
+    text.style.top = '40%'; // Start slightly above center
+    text.style.transform = 'translate(-50%, -50%)';
+
+    // We need to inject the style for animation if not present,
+    // but better to use inline styles or Web Animations API for dynamic values
+    // Using Web Animations API is cleaner here for "HTML5 code"
+
+    container.appendChild(text);
+
+    const animation = text.animate([
+      { transform: 'translate(-50%, -50%) scale(0.8)', opacity: 0 },
+      { transform: 'translate(-50%, -150%) scale(1.2)', opacity: 1, offset: 0.2 },
+      { transform: 'translate(-50%, -250%) scale(1)', opacity: 0 }
+    ], {
+      duration: 800,
+      easing: 'ease-out'
+    });
+
+    animation.onfinish = () => {
+      text.remove();
+    };
+  }
+
+  function knock() {
+    // Logic
+    count++;
+    countEl.innerText = count.toString();
+    localStorage.setItem('muyu_count', count.toString());
+
+    // Sound
+    playSound();
+
+    // Visuals
+    showFloatingText();
+
+    // Trigger scale animation on fish explicitly if needed,
+    // but CSS active:scale-95 handles the click visual well.
+    // For keydown, we might want to manually trigger a class.
+    muyuEl.classList.add('scale-95');
+    setTimeout(() => muyuEl.classList.remove('scale-95'), 100);
+  }
+
+  // Event Listeners
+  muyuEl.addEventListener('click', (e) => {
+    // Prevent double firing if using touch devices sometimes
+    e.preventDefault();
+    knock();
+  });
+
+  // Spacebar support
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault(); // Prevent scrolling
+      knock();
+    }
+  });
+
+  // Init audio on first interaction (click anywhere) to unlock AudioContext
+  document.addEventListener('click', initAudio, { once: true });
+  document.addEventListener('keydown', initAudio, { once: true });
+
+</script>
