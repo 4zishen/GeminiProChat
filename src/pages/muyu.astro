@@ -1,0 +1,160 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼 | Electronic Wooden Fish">
+  <main class="h-screen w-full flex flex-col items-center justify-center bg-[#121212] text-white overflow-hidden relative">
+    <div class="absolute top-10 text-2xl font-bold tracking-widest opacity-80">
+      功德: <span id="count">0</span>
+    </div>
+
+    <div class="relative group cursor-pointer select-none transition-transform active:scale-95" id="muyu-btn">
+        <!-- Simple Wooden Fish SVG -->
+        <svg width="200" height="200" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" class="fill-[#ffb74d] hover:brightness-110 transition-all">
+            <path d="M128 512c0 212.07 171.93 384 384 384s384-171.93 384-384-171.93-384-384-384-384 171.93-384 384z" fill="#5D4037" />
+            <path d="M512 256c-141.38 0-256 114.62-256 256s114.62 256 256 256 256-114.62 256-256-114.62-256-256-256z" fill="#795548" />
+            <rect x="128" y="480" width="768" height="64" rx="32" fill="#3E2723" />
+            <circle cx="250" cy="512" r="40" fill="#3E2723" />
+             <!-- Stylized simplified shape representation -->
+             <path d="M872 512c0 198.8-161.2 360-360 360S152 710.8 152 512 313.2 152 512 152s360 161.2 360 360z M232 512c0 154.6 125.4 280 280 280s280-125.4 280-280-125.4-280-280-280-280 125.4-280 280z" fill="#4E342E" opacity="0.5"/>
+        </svg>
+        <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div class="text-[#3E2723] text-6xl font-bold opacity-30">Fish</div>
+        </div>
+    </div>
+
+    <div class="absolute bottom-10 text-sm text-gray-500">
+      Click or Press Space
+    </div>
+
+    <!-- Container for floating text -->
+    <div id="floating-container" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+  </main>
+</Layout>
+
+<style>
+  /* Floating animation */
+  @keyframes floatUp {
+    0% {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(-100px) scale(1.2);
+      opacity: 0;
+    }
+  }
+
+  :global(.float-text) {
+    position: absolute;
+    color: #fff;
+    font-weight: bold;
+    font-size: 1.5rem;
+    animation: floatUp 1s ease-out forwards;
+    white-space: nowrap;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+  }
+</style>
+
+<script>
+  let count = parseInt(localStorage.getItem('muyu_count') || '0');
+  const countEl = document.getElementById('count');
+  const muyuBtn = document.getElementById('muyu-btn');
+  const container = document.getElementById('floating-container');
+
+  if (countEl) countEl.innerText = count.toString();
+
+  // Audio Context
+  let audioCtx;
+
+  function initAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) {
+        audioCtx = new AudioContext();
+      }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playWoodSound() {
+    initAudio();
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    // Woodblock-ish sound synthesis
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(800, t);
+    osc.frequency.exponentialRampToValueAtTime(400, t + 0.1);
+
+    gain.gain.setValueAtTime(1, t);
+    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.15);
+
+    osc.start(t);
+    osc.stop(t + 0.15);
+  }
+
+  function addMerit() {
+    count++;
+    localStorage.setItem('muyu_count', count.toString());
+    if (countEl) countEl.innerText = count.toString();
+
+    // Create floating text
+    const text = document.createElement('div');
+    text.className = 'float-text';
+    text.innerText = '功德 +1';
+
+    // Randomize position slightly near center
+    const rect = muyuBtn.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top;
+
+    const randomX = (Math.random() - 0.5) * 50;
+
+    text.style.left = `${centerX + randomX}px`;
+    text.style.top = `${centerY}px`;
+
+    container.appendChild(text);
+
+    // Remove after animation
+    setTimeout(() => {
+      text.remove();
+    }, 1000);
+  }
+
+  function knock() {
+    playWoodSound();
+    addMerit();
+
+    // Manual trigger of scale animation for repeated clicks if CSS active isn't enough
+    muyuBtn.style.transform = 'scale(0.95)';
+    setTimeout(() => {
+      muyuBtn.style.transform = 'scale(1)';
+    }, 50);
+  }
+
+  if (muyuBtn) {
+    muyuBtn.addEventListener('mousedown', knock);
+    // Handle touch for mobile
+    muyuBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault(); // prevents mouse emulation
+        knock();
+    });
+  }
+
+  // Keyboard support
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+        knock();
+    }
+  });
+
+</script>
