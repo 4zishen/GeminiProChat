@@ -1,0 +1,268 @@
+---
+---
+
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>電子木魚 - 功德 +1</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #000;
+            color: #fff;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .container {
+            text-align: center;
+            position: relative;
+            z-index: 10;
+        }
+
+        .counter-label {
+            font-size: 1.2rem;
+            opacity: 0.7;
+            margin-bottom: 10px;
+        }
+
+        #merit-count {
+            font-size: 3rem;
+            font-weight: bold;
+            margin-bottom: 40px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .muyu-wrapper {
+            cursor: pointer;
+            transition: transform 0.1s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            display: inline-block;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .muyu-wrapper:active {
+            transform: scale(0.95);
+        }
+
+        .muyu-wrapper.animate {
+            transform: scale(0.90);
+        }
+
+        /* Simple SVG Wooden Fish */
+        svg.muyu-icon {
+            width: 250px;
+            height: 250px;
+            fill: #d4a055;
+            filter: drop-shadow(0 0 20px rgba(212, 160, 85, 0.2));
+        }
+
+        .floating-text {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #fff;
+            font-size: 1.5rem;
+            font-weight: bold;
+            pointer-events: none;
+            animation: floatUp 1s ease-out forwards;
+            white-space: nowrap;
+        }
+
+        @keyframes floatUp {
+            0% {
+                top: -20px;
+                opacity: 1;
+                transform: translateX(-50%) scale(1);
+            }
+            100% {
+                top: -100px;
+                opacity: 0;
+                transform: translateX(-50%) scale(1.2);
+            }
+        }
+
+        .auto-switch {
+            position: absolute;
+            bottom: 30px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            opacity: 0.5;
+            transition: opacity 0.3s;
+        }
+        .auto-switch:hover {
+            opacity: 1;
+        }
+
+        /* Mobile adjustments */
+        @media (max-width: 600px) {
+            svg.muyu-icon {
+                width: 200px;
+                height: 200px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="counter-label">今日功德</div>
+        <div id="merit-count">0</div>
+
+        <div class="muyu-wrapper" id="muyu-btn">
+            <!-- SVG Path for a stylized Wooden Fish -->
+            <svg class="muyu-icon" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+                <path d="M512 64C264.6 64 64 264.6 64 512s200.6 448 448 448 448-200.6 448-448S759.4 64 512 64zm0 820c-205.4 0-372-166.6-372-372s166.6-372 372-372 372 166.6 372 372-166.6 372-372 372z" opacity="0.1"/>
+                <path d="M856.6 358.4c-26.6-47-62.2-88.6-105-122.8-5.8-4.6-13.8-4.8-19.8-0.6l-85.2 60.4c-6.2 4.4-8.4 12.6-5.2 19.6 17.6 38.6 27.2 81.6 27.2 126.6 0 92-44.4 174-113.2 225.8-6 4.6-7.8 12.8-4.4 19.6l58.8 117.6c3.2 6.4 10.6 9.8 17.6 8 76.6-19.2 144.6-60.6 197.8-117.6 57.6-61.6 92.6-144.6 92.6-235.8 0-34.8-5-68.6-14.2-100.8zM245 288c-12.8 0-24.6 6-32.2 16.4-15 20.4-27.4 42.4-36.8 65.8-3 7.4 0.6 15.8 8 18.8l77.6 31c7.4 3 15.8-0.6 18.8-8 8.6-21.4 20-41.6 33.8-60.2 4.4-6 4.2-14.2-0.8-20l-57.8-40.4c-3-2.2-6.8-3.4-10.6-3.4z"/>
+                <path d="M512 144c-112.4 0-213.6 49.2-282.4 127.8-5 5.8-4.4 14.6 1.4 19.6l54.8 47.6c5.8 5 14.6 4.4 19.6-1.4 49.6-56.6 122.4-92 203.4-92 84.6 0 160.2 38.6 210.2 99.6 4.8 5.8 13.4 6.8 19.4 2l58.6-47c6-4.8 7-13.4 2.2-19.4C728 195.4 626 144 512 144z"/>
+                <path d="M512 880c98.6 0 189.2-34.2 259.4-91.4 6.2-5 7.2-14.2 2.2-20.4l-57.8-72.2c-5-6.2-14.2-7.2-20.4-2.2-49 39.8-111.4 63.8-179.4 63.8-74.8 0-143-28.8-194.2-76-5.8-5.4-14.8-5-20.2 0.8l-54.6 59.2c-5.4 5.8-5 14.8 0.8 20.2C318.4 822.4 410.6 880 512 880z"/>
+                <circle cx="280" cy="512" r="60" opacity="0.8"/>
+            </svg>
+        </div>
+
+        <div class="auto-switch">
+            <input type="checkbox" id="auto-mode">
+            <label for="auto-mode">自動敲擊</label>
+        </div>
+    </div>
+
+    <script>
+        // Use an IIFE to avoid global scope pollution, though standard <script> in Astro is usually module scoped if using type="module",
+        // but simple script tags execute in global scope.
+        (function() {
+            const muyuBtn = document.getElementById('muyu-btn');
+            const countDisplay = document.getElementById('merit-count');
+            const autoCheckbox = document.getElementById('auto-mode');
+
+            let count = parseInt(localStorage.getItem('merit_count') || '0');
+            let audioContext = null;
+            let autoInterval = null;
+
+            // Initialize display
+            countDisplay.innerText = count;
+
+            function initAudio() {
+                if (!audioContext) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        audioContext = new AudioContext();
+                    }
+                }
+                // Resume if suspended (browser policy)
+                if (audioContext && audioContext.state === 'suspended') {
+                    audioContext.resume();
+                }
+            }
+
+            function playSound() {
+                if (!audioContext) return;
+
+                const osc = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+
+                osc.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+
+                // Simulated woodblock sound
+                // Fundamental frequency
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(800, audioContext.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(100, audioContext.currentTime + 0.1);
+
+                // Envelope
+                gainNode.gain.setValueAtTime(0.8, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+
+                osc.start();
+                osc.stop(audioContext.currentTime + 0.15);
+            }
+
+            function showFloatingText() {
+                const text = document.createElement('div');
+                text.className = 'floating-text';
+                text.innerText = '功德 +1';
+
+                // Random slight offset for visual variety
+                const randomX = (Math.random() - 0.5) * 40;
+                text.style.marginLeft = `${randomX}px`;
+
+                muyuBtn.appendChild(text);
+
+                // Remove after animation
+                setTimeout(() => {
+                    text.remove();
+                }, 1000);
+            }
+
+            function knock(isAuto = false) {
+                // Initialize audio context on first user interaction
+                if (!isAuto) initAudio();
+
+                // Logic
+                count++;
+                localStorage.setItem('merit_count', count);
+                countDisplay.innerText = count;
+
+                // Visuals
+                muyuBtn.classList.remove('animate');
+                void muyuBtn.offsetWidth; // trigger reflow
+                muyuBtn.classList.add('animate');
+
+                showFloatingText();
+
+                // Audio
+                if (audioContext) {
+                   playSound();
+                }
+            }
+
+            // Click Handler
+            muyuBtn.addEventListener('mousedown', (e) => {
+                // Prevent default to avoid double firing on some touch devices or selection
+                e.preventDefault();
+                knock();
+            });
+
+            // Handle touch separately for better mobile response
+            muyuBtn.addEventListener('touchstart', (e) => {
+                e.preventDefault(); // Stop mouse emulation
+                knock();
+            }, { passive: false });
+
+
+            // Auto Mode Logic
+            autoCheckbox.addEventListener('change', (e) => {
+                if (e.target.checked) {
+                    // Ensure audio is ready if they check the box directly
+                    initAudio();
+                    autoInterval = setInterval(() => {
+                        knock(true);
+                    }, 1000); // 1 knock per second
+                } else {
+                    clearInterval(autoInterval);
+                    autoInterval = null;
+                }
+            });
+
+            // Spacebar shortcut
+            document.addEventListener('keydown', (e) => {
+                if (e.code === 'Space') {
+                    e.preventDefault(); // Prevent scrolling
+                    knock();
+                }
+            });
+
+        })();
+    </script>
+</body>
+</html>
