@@ -1,0 +1,175 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <div class="muyu-wrapper flex flex-col items-center justify-center min-h-[80vh] select-none overflow-hidden relative">
+    <!-- Counter -->
+    <div class="text-4xl font-bold mb-12 text-gray-700 dark:text-gray-200 z-10">
+      功德: <span id="count">0</span>
+    </div>
+
+    <!-- Fish Container -->
+    <div id="muyu-btn" class="relative cursor-pointer z-10 p-4 rounded-full hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+        <!-- Wooden Fish SVG -->
+        <svg viewBox="0 0 1024 1024" class="w-64 h-64 text-amber-700 dark:text-amber-600 fill-current drop-shadow-xl filter">
+            <!-- Simplified Stylized Wooden Fish Shape -->
+             <path d="M512 128c-212.077 0-384 171.923-384 384 0 212.077 171.923 384 384 384 212.077 0 384-171.923 384-384 0-212.077-171.923-384-384-384zM256 512c0-141.385 114.615-256 256-256s256 114.615 256 256-114.615 256-256 256-256-114.615-256-256z" fill-opacity="0.9" />
+             <path d="M256 512c0 20 80 80 256 80s256-60 256-80" fill="none" stroke="currentColor" stroke-width="40" stroke-linecap="round" class="text-black/20" />
+             <circle cx="512" cy="512" r="60" class="text-black/10 fill-current" />
+        </svg>
+    </div>
+
+    <!-- Floating Text Container (Absolute) -->
+    <div id="float-container" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+    <!-- Instructions -->
+    <div class="mt-12 text-sm text-gray-500 z-10">
+      点击积攒功德
+    </div>
+  </div>
+</Layout>
+
+<script>
+  // State
+  let count = 0;
+  const countEl = document.getElementById('count');
+  const btn = document.getElementById('muyu-btn');
+  const floatContainer = document.getElementById('float-container');
+
+  // Load from storage
+  if (localStorage.getItem('muyu_count')) {
+    count = parseInt(localStorage.getItem('muyu_count') || '0', 10);
+    if (countEl) countEl.innerText = count.toString();
+  }
+
+  // Audio Setup
+  let audioCtx = null;
+
+  function initAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) {
+        audioCtx = new AudioContext();
+      }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playWoodSound() {
+    if (!audioCtx) initAudio();
+    if (!audioCtx) return;
+
+    const t = audioCtx.currentTime;
+
+    // Oscillator (Tone)
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    // Start high and drop slightly for a "knock" sound
+    osc.frequency.setValueAtTime(800, t);
+    osc.frequency.exponentialRampToValueAtTime(600, t + 0.1);
+
+    // Gain (Volume/Envelope)
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(1.0, t);
+    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.15);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start(t);
+    osc.stop(t + 0.15);
+  }
+
+  // Interaction
+  function knock() {
+    // 1. Audio
+    playWoodSound();
+
+    // 2. Counter
+    count++;
+    if (countEl) countEl.innerText = count.toString();
+    localStorage.setItem('muyu_count', count.toString());
+
+    // 3. Animation (Button)
+    if (btn) {
+      // Reset animation
+      btn.classList.remove('animate-scale');
+      void btn.offsetWidth; // Trigger reflow
+      btn.classList.add('animate-scale');
+    }
+
+    // 4. Floating Text
+    showMerit();
+  }
+
+  function showMerit() {
+    if (!floatContainer || !btn) return;
+
+    const text = document.createElement('div');
+    text.innerText = '功德 +1';
+    text.className = 'merit-text absolute font-bold text-xl text-amber-600 dark:text-amber-400';
+
+    // Position relative to button center
+    const rect = btn.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+
+    // Randomize slightly
+    const randomX = (Math.random() - 0.5) * 40;
+
+    text.style.left = centerX + randomX + 'px';
+    text.style.top = (centerY - 50) + 'px';
+
+    floatContainer.appendChild(text);
+
+    // Remove after animation
+    setTimeout(() => {
+      text.remove();
+    }, 1000);
+  }
+
+  if (btn) {
+    btn.addEventListener('mousedown', knock);
+    btn.addEventListener('touchstart', (e) => {
+      e.preventDefault(); // Prevent ghost clicks
+      knock();
+    }, { passive: false });
+  }
+
+  // Init audio on first interaction
+  window.addEventListener('click', initAudio, { once: true });
+  window.addEventListener('touchstart', initAudio, { once: true });
+
+</script>
+
+<style>
+  .animate-scale {
+    animation: scale-click 0.1s ease-out;
+  }
+
+  @keyframes scale-click {
+    0% { transform: scale(1); }
+    50% { transform: scale(0.95); }
+    100% { transform: scale(1); }
+  }
+
+  :global(.merit-text) {
+    animation: float-up 0.8s ease-out forwards;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+  }
+
+  @keyframes float-up {
+    0% {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -100px) scale(1.2);
+    }
+  }
+</style>
