@@ -1,0 +1,147 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <div class="h-screen w-full flex flex-col items-center justify-center bg-[#1a1a1a] text-white select-none overflow-hidden relative">
+    <!-- Counter -->
+    <div class="absolute top-1/4 flex flex-col items-center">
+      <div class="text-gray-400 text-lg mb-2">当前功德</div>
+      <div id="counter" class="text-6xl font-bold font-mono">0</div>
+    </div>
+
+    <!-- Wooden Fish -->
+    <div id="fish-container" class="relative cursor-pointer transition-transform duration-100 active:scale-95 mt-20 z-10">
+      <svg width="240" height="240" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Main Body: Reddish Brown -->
+        <path d="M50 15 C25 15 10 35 10 60 C10 85 30 95 50 95 C70 95 90 85 90 60 C90 35 75 15 50 15 Z" fill="#d65638"/>
+        <!-- Top Handle/Detail -->
+        <path d="M40 15 L40 5 L60 5 L60 15" fill="#d65638" stroke="#3e1a11" stroke-width="2"/>
+        <!-- Slit (Mouth) -->
+        <path d="M20 60 Q50 75 80 60" stroke="#3e1a11" stroke-width="5" stroke-linecap="round" fill="none"/>
+        <!-- Eyes -->
+        <circle cx="30" cy="45" r="4" fill="#3e1a11"/>
+        <circle cx="70" cy="45" r="4" fill="#3e1a11"/>
+        <!-- Texture details -->
+        <path d="M50 25 L50 35" stroke="#3e1a11" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <!-- Instructions -->
+    <div class="mt-12 text-gray-500 text-sm">点击木鱼积累功德</div>
+
+    <!-- Floating Text Container -->
+    <div id="floating-container" class="absolute top-0 left-0 w-full h-full pointer-events-none overflow-hidden z-20"></div>
+  </div>
+</Layout>
+
+<script>
+  // State
+  let count = 0;
+  const counterEl = document.getElementById('counter');
+  const fishContainer = document.getElementById('fish-container');
+  const floatingContainer = document.getElementById('floating-container');
+
+  // Load from storage
+  const saved = localStorage.getItem('muyu_count');
+  if (saved) {
+    count = parseInt(saved, 10);
+    if (counterEl) {
+      counterEl.innerText = count.toString();
+    }
+  }
+
+  // Audio Setup
+  // Use bracket notation to avoid TS property errors if checked
+  const AudioContext = window.AudioContext || window['webkitAudioContext'];
+  let audioCtx;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new AudioContext();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playSound() {
+    initAudio();
+    const osc = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+
+    osc.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    // Wood block sound synthesis
+    osc.type = 'sine';
+    const now = audioCtx.currentTime;
+
+    // Frequency sweep for "thock" sound
+    osc.frequency.setValueAtTime(800, now);
+    osc.frequency.exponentialRampToValueAtTime(300, now + 0.1);
+
+    // Envelope
+    gainNode.gain.setValueAtTime(1, now);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
+
+  function createFloatingText(x, y) {
+    if (!floatingContainer) return;
+
+    const el = document.createElement('div');
+    el.innerText = '功德 +1';
+    // Tailwind/UnoCSS classes for styling and animation
+    el.className = 'absolute text-yellow-400 font-bold text-xl animate-float-up';
+
+    // Position correction to center over click
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+
+    floatingContainer.appendChild(el);
+
+    // Remove after animation completes
+    setTimeout(() => {
+      el.remove();
+    }, 1000);
+  }
+
+  if (fishContainer) {
+    fishContainer.addEventListener('pointerdown', (e) => {
+      // Logic
+      count++;
+      if (counterEl) {
+        counterEl.innerText = count.toString();
+      }
+      localStorage.setItem('muyu_count', count.toString());
+
+      // Sound
+      try {
+        playSound();
+      } catch (err) {
+        console.error('Audio play failed', err);
+      }
+
+      // Floating text
+      const x = e.clientX;
+      const y = e.clientY;
+      createFloatingText(x - 30, y - 50); // Offset to appear slightly above finger/cursor
+    });
+  }
+</script>
+
+<style>
+  /* Define the keyframes globally or scoped */
+  @keyframes float-up {
+    0% { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(-80px); opacity: 0; }
+  }
+
+  /* Utility class to use the animation */
+  :global(.animate-float-up) {
+    animation: float-up 0.8s ease-out forwards;
+  }
+</style>
