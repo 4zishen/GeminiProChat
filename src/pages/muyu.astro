@@ -1,0 +1,122 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <div class="flex flex-col items-center justify-center min-h-screen select-none relative overflow-hidden">
+    <div class="text-4xl font-bold mb-8 text-gray-800 dark:text-gray-200">
+      功德: <span id="count">0</span>
+    </div>
+
+    <div id="muyu" class="cursor-pointer active:scale-95 transition-transform duration-100 ease-in-out relative z-10">
+      <!-- Simple Muyu SVG -->
+      <svg width="200" height="200" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+        <path fill="#e67e22" d="M128 512c0 212.077 171.923 384 384 384s384-171.923 384-384S724.077 128 512 128 128 299.923 128 512z" />
+        <path fill="#d35400" d="M512 128c-212.077 0-384 171.923-384 384s171.923 384 384 384 384-171.923 384-384S724.077 128 512 128zm0 704c-176.731 0-320-143.269-320-320s143.269-320 320-320 320 143.269 320 320-143.269 320-320 320z" opacity="0.2"/>
+        <path fill="#2c3e50" d="M256 512h512v32H256z" />
+        <circle cx="700" cy="350" r="40" fill="#2c3e50" />
+      </svg>
+    </div>
+
+    <div class="fixed bottom-8 text-sm text-gray-400">
+      点击木鱼积攒功德
+    </div>
+  </div>
+</Layout>
+
+<script>
+  // State
+  let count = parseInt(localStorage.getItem('muyu_count') || '0');
+  const countEl = document.getElementById('count');
+  const muyuEl = document.getElementById('muyu');
+
+  // Update UI initially
+  if (countEl) countEl.innerText = count.toString();
+
+  // Audio Context
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  let audioCtx = null;
+
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new AudioContext();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playSound() {
+    if (!audioCtx) return;
+
+    const t = audioCtx.currentTime;
+    const oscillator = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(800, t);
+    oscillator.frequency.exponentialRampToValueAtTime(400, t + 0.1);
+
+    gainNode.gain.setValueAtTime(1, t);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, t + 0.1);
+
+    oscillator.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    oscillator.start(t);
+    oscillator.stop(t + 0.1);
+  }
+
+  function createFloatingText(x, y) {
+    const el = document.createElement('div');
+    el.innerText = '功德 +1';
+    el.className = 'fixed text-xl font-bold text-white pointer-events-none animate-float-up z-20';
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    // Add text shadow for better visibility
+    el.style.textShadow = '0 2px 4px rgba(0,0,0,0.5)';
+
+    document.body.appendChild(el);
+
+    // Remove after animation
+    setTimeout(() => {
+      el.remove();
+    }, 1000);
+  }
+
+  // Interaction
+  if (muyuEl) {
+    muyuEl.addEventListener('click', (e) => {
+      initAudio();
+      playSound();
+
+      count++;
+      if (countEl) countEl.innerText = count.toString();
+      localStorage.setItem('muyu_count', count.toString());
+
+      // Get click coordinates or center of element
+      const rect = muyuEl.getBoundingClientRect();
+      const x = e.clientX || (rect.left + rect.width / 2);
+      const y = e.clientY || (rect.top + rect.height / 2);
+
+      createFloatingText(x, y - 50);
+    });
+  }
+</script>
+
+<style>
+  @keyframes float-up {
+    0% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-50px);
+    }
+  }
+
+  :global(.animate-float-up) {
+    animation: float-up 0.8s ease-out forwards;
+  }
+</style>
