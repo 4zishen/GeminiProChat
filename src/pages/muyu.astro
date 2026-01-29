@@ -1,0 +1,161 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <div class="min-h-[80vh] flex flex-col items-center justify-center select-none relative overflow-hidden">
+    <!-- Counter -->
+    <div class="text-center mb-12 relative z-10">
+      <h1 class="text-4xl font-bold mb-2">电子木鱼</h1>
+      <p class="text-2xl text-gray-500 dark:text-gray-400">
+        功德: <span id="count">0</span>
+      </p>
+      <p class="text-sm text-gray-400 mt-4 opacity-75">按下空格键 or 点击木鱼</p>
+    </div>
+
+    <!-- Wooden Fish SVG -->
+    <div id="muyu-container" class="relative z-10 cursor-pointer transition-transform duration-100 active:scale-95 hover:scale-105">
+      <svg width="200" height="160" viewBox="0 0 200 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Main Body -->
+        <path d="M100 10C50 10 10 50 10 100C10 130 30 150 100 150C170 150 190 130 190 100C190 50 150 10 100 10Z" fill="#8B4513"/>
+        <path d="M100 10C50 10 10 50 10 100C10 130 30 150 100 150C170 150 190 130 190 100C190 50 150 10 100 10Z" fill="url(#grad1)"/>
+
+        <!-- Detail/Highlight -->
+        <ellipse cx="100" cy="100" rx="80" ry="60" fill="url(#grad2)" opacity="0.3"/>
+
+        <!-- The Slit/Mouth -->
+        <path d="M30 100 Q100 140 170 100" stroke="#3E1C0A" stroke-width="8" stroke-linecap="round"/>
+        <path d="M30 100 Q100 140 170 100" stroke="#1A0B04" stroke-width="2" stroke-linecap="round" transform="translate(0, 2)"/>
+
+        <!-- Stick hit area (implied) -->
+        <defs>
+          <radialGradient id="grad1" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(60 40) rotate(51.3402) scale(166.433)">
+            <stop stop-color="#A0522D"/>
+            <stop offset="1" stop-color="#8B4513"/>
+          </radialGradient>
+          <radialGradient id="grad2" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(100 60) rotate(90) scale(50 60)">
+            <stop stop-color="#CD853F"/>
+            <stop offset="1" stop-color="#8B4513" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+      </svg>
+    </div>
+
+    <!-- Container for floating text -->
+    <div id="floating-container" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+  </div>
+</Layout>
+
+<script>
+  let count = 0;
+  const countEl = document.getElementById('count');
+  const container = document.getElementById('muyu-container');
+  const floatingContainer = document.getElementById('floating-container');
+  let audioCtx = null;
+
+  // Initialize from LocalStorage
+  const savedCount = localStorage.getItem('muyu_count');
+  if (savedCount) {
+    count = parseInt(savedCount, 10);
+    if (countEl) countEl.innerText = count.toString();
+  }
+
+  function playSound() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) {
+        audioCtx = new AudioContext();
+      }
+    }
+
+    if (audioCtx) {
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      // Wood block sound simulation
+      // High initial pitch dropping fast, short envelope
+      const now = audioCtx.currentTime;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(800, now);
+      osc.frequency.exponentialRampToValueAtTime(400, now + 0.1);
+
+      gain.gain.setValueAtTime(1, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+
+      osc.start(now);
+      osc.stop(now + 0.15);
+    }
+  }
+
+  function createFloatingText() {
+    if (!container || !floatingContainer) return;
+
+    const el = document.createElement('div');
+    el.innerText = '功德 +1';
+    el.className = 'absolute text-xl font-bold text-amber-500 pointer-events-none transition-opacity duration-1000';
+
+    // Position near the fish
+    // We center it relative to the screen or container
+    // Let's use random slight offset
+    const randomX = (Math.random() - 0.5) * 40;
+
+    el.style.left = `calc(50% + ${randomX}px)`;
+    el.style.top = '50%';
+    el.style.transform = 'translate(-50%, -100%)';
+
+    floatingContainer.appendChild(el);
+
+    // Animate
+    requestAnimationFrame(() => {
+      el.style.opacity = '0';
+      el.style.transform = `translate(-50%, -200%)`; // Move up
+    });
+
+    setTimeout(() => {
+      el.remove();
+    }, 1000);
+  }
+
+  function knock() {
+    count++;
+    if (countEl) countEl.innerText = count.toString();
+    localStorage.setItem('muyu_count', count.toString());
+
+    // Animation reset
+    if (container) {
+      container.style.transform = 'scale(0.95)';
+      setTimeout(() => {
+        container.style.transform = 'scale(1)';
+      }, 50);
+    }
+
+    playSound();
+    createFloatingText();
+  }
+
+  // Click Handler
+  if (container) {
+    container.addEventListener('click', (e) => {
+      knock();
+    });
+  }
+
+  // Keyboard Handler (Space)
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault(); // Prevent scrolling
+      knock();
+    }
+  });
+</script>
+
+<style>
+  /* Additional custom animations if needed, mostly handled by UnoCSS and JS */
+</style>
