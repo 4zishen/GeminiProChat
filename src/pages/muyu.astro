@@ -1,0 +1,170 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <div class="fixed inset-0 flex flex-col items-center justify-center bg-[#121212] text-white overflow-hidden select-none font-sans">
+    <!-- Counter -->
+    <div class="absolute top-24 flex flex-col items-center gap-2">
+      <div class="text-gray-400 text-lg">当前功德</div>
+      <div class="text-4xl font-bold tracking-widest font-mono" id="count">0</div>
+    </div>
+
+    <!-- Wooden Fish Container -->
+    <div id="muyu-container" class="relative group cursor-pointer">
+      <!-- The Wooden Fish SVG -->
+      <svg id="muyu-svg" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" width="200" height="200" class="text-amber-500 fill-current transition-transform duration-100 ease-in-out">
+        <path d="M513.5 174.9c-158.6 0-286.6 128-286.6 286.6 0 158.6 128 286.6 286.6 286.6 158.6 0 286.6-128 286.6-286.6 0-158.6-128-286.6-286.6-286.6z m0 528.8c-133.5 0-242.2-108.7-242.2-242.2 0-133.5 108.7-242.2 242.2-242.2 133.5 0 242.2 108.7 242.2 242.2 0 133.5-108.7 242.2-242.2 242.2z" opacity=".2"></path>
+        <!-- A more stylized "Wooden Fish" shape (abstract) -->
+         <path d="M856.6 373.2c-23-41-55.4-76.3-94-102.6-3.8-2.6-6-7-5.8-11.6 0.6-13.4 2.8-40.4-15.6-58.8-15.6-15.6-41.6-14.8-55.6-14.2-5.4 0.2-10.4-2.4-13-7.2-27.4-49.8-71.8-88.6-123.6-108.8-14.4-5.6-30-8.6-46-8.6-70.2 0-127.2 57-127.2 127.2v3.6c-54.6 13.6-95.2 63-95.2 121.6v231.2c0 23.4 6.6 46.2 19 66.2 19.8 31.8 54.4 52.8 93.6 52.8h377.6c39.2 0 73.8-21 93.6-52.8 12.4-20 19-42.8 19-66.2V418.6c0-15.6-8.4-30-22-38.6-14.4-9-31.2-11.6-47.8-6.8z m-46.6 211.2c0 10.2-2.8 20.2-8.2 28.8-8.6 13.8-23.8 23-40.8 23H383.4c-17 0-32.2-9.2-40.8-23-5.4-8.6-8.2-18.6-8.2-28.8v-138c0-26.6 19.4-48.8 45-52.2 3.4-0.4 6.2-2.8 7-6.2 11-47.8 53.8-83.6 104.2-83.6 59.4 0 107.6 48.2 107.6 107.6 0 3.2 2.2 6 5.2 6.8 51.6 13.6 89.2 60.6 89.2 116.2v49.4z" fill="currentColor"></path>
+         <!-- Slit/Eye -->
+         <circle cx="580" cy="450" r="20" fill="#121212" />
+      </svg>
+
+      <!-- Mallet/Stick (CSS animation on click) -->
+      <div id="mallet" class="absolute -right-10 -top-10 w-24 h-24 pointer-events-none origin-bottom-left transition-transform duration-75">
+          <svg viewBox="0 0 100 100" class="w-full h-full text-gray-300 fill-current rotate-45">
+             <rect x="45" y="10" width="10" height="80" rx="5" />
+             <circle cx="50" cy="15" r="12" />
+          </svg>
+      </div>
+    </div>
+
+    <div class="absolute bottom-12 text-gray-500 text-sm opacity-50">
+      点击屏幕或按下空格键
+    </div>
+  </div>
+
+  <script>
+    // State
+    let count = 0;
+    const countEl = document.getElementById('count');
+    const container = document.body;
+    const muyuSvg = document.getElementById('muyu-svg');
+    const mallet = document.getElementById('mallet');
+
+    // Audio Setup
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+            audioCtx = new AudioContext();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playWoodblock() {
+        initAudio();
+        if (!audioCtx) return;
+
+        const t = audioCtx.currentTime;
+
+        const oscillator = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+
+        oscillator.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+
+        // Simulated woodblock sound: Sine wave with quick pitch drop
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(800, t);
+        oscillator.frequency.exponentialRampToValueAtTime(100, t + 0.1);
+
+        // Envelope: Short attack, quick decay
+        gainNode.gain.setValueAtTime(0, t);
+        gainNode.gain.linearRampToValueAtTime(1, t + 0.01);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, t + 0.15);
+
+        oscillator.start(t);
+        oscillator.stop(t + 0.15);
+    }
+
+    // Load State
+    const saved = localStorage.getItem('gongde_count');
+    if (saved) {
+      count = parseInt(saved, 10);
+      if (isNaN(count)) count = 0;
+      if (countEl) countEl.innerText = count.toString();
+    }
+
+    // Actions
+    function knock() {
+      // 1. Audio
+      playWoodblock();
+
+      // 2. Logic
+      count++;
+      if (countEl) countEl.innerText = count.toString();
+      localStorage.setItem('gongde_count', count.toString());
+
+      // 3. Animation - Fish
+      if (muyuSvg) {
+        muyuSvg.style.transform = 'scale(0.95)';
+        setTimeout(() => {
+           muyuSvg.style.transform = 'scale(1)';
+        }, 100);
+      }
+
+      // 4. Animation - Mallet
+      if (mallet) {
+          mallet.classList.add('-rotate-12'); // Swing
+          setTimeout(() => {
+              mallet.classList.remove('-rotate-12');
+          }, 100);
+      }
+
+      // 5. Floating Text
+      showFloatingText();
+    }
+
+    function showFloatingText() {
+        const el = document.createElement('div');
+        el.innerText = '功德 +1';
+        el.className = 'fixed text-white font-bold pointer-events-none text-xl transition-all duration-700 ease-out z-50';
+
+        // Randomize slight position around center
+        const centerX = window.innerWidth / 2;
+        const centerY = window.innerHeight / 2 - 100; // Above fish
+        const offset = (Math.random() - 0.5) * 40;
+
+        el.style.left = centerX + offset + 'px';
+        el.style.top = centerY + 'px';
+        el.style.transform = 'translate(-50%, -50%)';
+        el.style.opacity = '1';
+
+        document.body.appendChild(el);
+
+        // Animate
+        requestAnimationFrame(() => {
+            el.style.top = (centerY - 100) + 'px';
+            el.style.opacity = '0';
+        });
+
+        setTimeout(() => {
+            el.remove();
+        }, 700);
+    }
+
+    // Listeners
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault(); // Stop scrolling
+        knock();
+      }
+    });
+
+    const muyuContainer = document.getElementById('muyu-container');
+    if (muyuContainer) {
+        muyuContainer.addEventListener('pointerdown', (e) => {
+             e.preventDefault(); // Prevent zoom/selection
+             knock();
+        });
+    }
+
+  </script>
+</Layout>
