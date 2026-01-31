@@ -1,0 +1,167 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼 (Electronic Wooden Fish)">
+  <div class="muyu-container relative flex flex-col items-center justify-center min-h-[60vh] select-none">
+    <div class="counter-container mb-12 text-center">
+      <div class="text-xs text-gray-500 mb-2 font-mono">功德 (Merit)</div>
+      <div id="counter" class="text-6xl font-bold font-mono transition-all duration-100">0</div>
+    </div>
+
+    <div id="fish-btn" class="cursor-pointer relative group tap-highlight-transparent p-4">
+      <!-- Wooden Fish SVG -->
+      <svg width="200" height="200" viewBox="0 0 200 200" class="fill-current text-amber-700 dark:text-amber-600 transition-transform duration-75 ease-in-out transform origin-center">
+        <!-- Main Body: Stylized rounded shape -->
+        <path d="M100 20 C 50 20, 20 60, 20 110 C 20 160, 60 190, 100 190 C 140 190, 180 160, 180 110 C 180 60, 150 20, 100 20 Z" />
+        <!-- Hollow/Mouth: The slit -->
+        <path d="M 35 110 Q 100 135 165 110 Q 100 100 35 110" class="text-white dark:text-gray-900 fill-current opacity-80" />
+        <!-- Decorative details -->
+        <circle cx="50" cy="60" r="8" class="text-amber-900 dark:text-amber-400 fill-current opacity-30" />
+        <circle cx="150" cy="60" r="8" class="text-amber-900 dark:text-amber-400 fill-current opacity-30" />
+      </svg>
+    </div>
+
+    <div class="mt-12 text-gray-400 text-sm text-center">
+      点击木鱼积攒功德
+      <br>
+      (Tap the wooden fish)
+    </div>
+  </div>
+</Layout>
+
+<style>
+  .tap-highlight-transparent {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Animation class for click */
+  .scale-down {
+    transform: scale(0.95);
+  }
+
+  /* Floating text animation */
+  @keyframes floatUp {
+    0% {
+      opacity: 1;
+      transform: translateY(0) scale(1) translateX(-50%);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-80px) scale(1.2) translateX(-50%);
+    }
+  }
+
+  :global(.merit-text) {
+    position: absolute;
+    pointer-events: none;
+    color: #f59e0b; /* amber-500 */
+    font-weight: bold;
+    font-size: 1.5rem;
+    animation: floatUp 0.8s ease-out forwards;
+    z-index: 50;
+    /* Center alignment hack used with translateX in keyframes */
+    transform: translateX(-50%);
+    white-space: nowrap;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  }
+</style>
+
+<script>
+// Logic
+const counterEl = document.getElementById('counter')
+const fishBtn = document.getElementById('fish-btn')
+const fishSvg = fishBtn?.querySelector('svg')
+
+let count = parseInt(localStorage.getItem('muyu_count') || '0')
+
+// Update initial display
+if (counterEl) counterEl.textContent = count.toString()
+
+// Audio Context
+let audioCtx: AudioContext | null = null
+
+function initAudio() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext
+    if (AudioContextClass)
+      audioCtx = new AudioContextClass()
+  }
+  if (audioCtx && audioCtx.state === 'suspended')
+    audioCtx.resume()
+}
+
+function playSound() {
+  if (!audioCtx) initAudio()
+  if (!audioCtx) return
+
+  const osc = audioCtx.createOscillator()
+  const gainNode = audioCtx.createGain()
+
+  osc.connect(gainNode)
+  gainNode.connect(audioCtx.destination)
+
+  // Wood block sound synthesis
+  osc.type = 'sine'
+  // Frequency sweep: start high, drop fast
+  const now = audioCtx.currentTime
+  osc.frequency.setValueAtTime(800, now)
+  osc.frequency.exponentialRampToValueAtTime(450, now + 0.08)
+
+  // Envelope: fast attack, fast decay
+  gainNode.gain.setValueAtTime(0, now)
+  gainNode.gain.linearRampToValueAtTime(1, now + 0.01)
+  gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.15)
+
+  osc.start(now)
+  osc.stop(now + 0.2)
+}
+
+function createFloatingText(x: number, y: number) {
+  const el = document.createElement('div')
+  el.className = 'merit-text'
+  el.textContent = '功德 +1'
+
+  // Position at the passed coordinates
+  el.style.left = `${x}px`
+  el.style.top = `${y}px`
+
+  document.body.appendChild(el)
+
+  // Cleanup
+  setTimeout(() => {
+    el.remove()
+  }, 800)
+}
+
+fishBtn?.addEventListener('pointerdown', () => {
+  // 1. Logic
+  count++
+  if (counterEl) counterEl.textContent = count.toString()
+  localStorage.setItem('muyu_count', count.toString())
+
+  // 2. Audio
+  try {
+    playSound()
+  } catch (err) {
+    console.error(err)
+  }
+
+  // 3. Animation (SVG Scale)
+  fishSvg?.classList.add('scale-down')
+  setTimeout(() => {
+    fishSvg?.classList.remove('scale-down')
+  }, 100)
+
+  // 4. Floating Text
+  // Use the event coordinates if possible, else center of button
+  // Using rect center is cleaner for consistent UI
+  const rect = fishBtn.getBoundingClientRect()
+  const scrollX = window.scrollX || window.pageXOffset
+  const scrollY = window.scrollY || window.pageYOffset
+  const centerX = rect.left + rect.width / 2 + scrollX
+  const centerY = rect.top + scrollY // Start from top of fish
+
+  createFloatingText(centerX, centerY)
+})
+</script>
