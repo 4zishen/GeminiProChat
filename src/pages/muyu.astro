@@ -1,0 +1,185 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <div class="h-screen w-full flex flex-col items-center justify-center select-none overflow-hidden relative bg-[#121212] text-[#e0e0e0]">
+    <div id="counter" class="text-6xl font-bold mb-16 font-serif tracking-widest">0 功德</div>
+
+    <div id="fish-container" class="cursor-pointer transition-transform duration-100 relative z-10 p-4 rounded-full">
+      <svg width="240" height="200" viewBox="0 0 240 200" xmlns="http://www.w3.org/2000/svg" class="drop-shadow-2xl">
+        <defs>
+            <linearGradient id="woodGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f59e0b" /> <!-- amber-500 -->
+                <stop offset="100%" stop-color="#b45309" /> <!-- amber-700 -->
+            </linearGradient>
+            <filter id="shadow">
+                <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="black" flood-opacity="0.5"/>
+            </filter>
+        </defs>
+
+        <!-- Body -->
+        <path d="M120 20 C 60 20 20 60 20 110 C 20 160 60 190 120 190 C 180 190 220 160 220 110 C 220 60 180 20 120 20 Z"
+              fill="url(#woodGradient)" stroke="#78350f" stroke-width="4" filter="url(#shadow)" />
+
+        <!-- Mouth/Slit -->
+        <path d="M 50 110 Q 120 140 190 110"
+              fill="none" stroke="#78350f" stroke-width="6" stroke-linecap="round" />
+
+        <!-- Decoration (Circle) -->
+        <circle cx="180" cy="80" r="10" fill="#78350f" opacity="0.8" />
+        <circle cx="60" cy="80" r="10" fill="#78350f" opacity="0.8" />
+
+        <!-- Highlight -->
+        <path d="M60 40 Q 120 30 180 40" fill="none" stroke="white" stroke-width="2" opacity="0.2" stroke-linecap="round" />
+      </svg>
+    </div>
+
+    <div class="mt-16 text-sm opacity-50 font-serif tracking-widest">
+        按下空格键或点击积攒功德
+    </div>
+
+    <!-- Container for floating text -->
+    <div id="floating-text-container" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+  </div>
+</Layout>
+
+<style>
+  @keyframes floatUp {
+    0% {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(-100px) scale(1.2);
+      opacity: 0;
+    }
+  }
+
+  .float-anim {
+    animation: floatUp 0.8s ease-out forwards;
+  }
+</style>
+
+<script>
+  let count = 0;
+  const counterEl = document.getElementById('counter');
+  const fishContainer = document.getElementById('fish-container');
+  const floatContainer = document.getElementById('floating-text-container');
+  let audioCtx;
+
+  // Initialize from localStorage
+  const storedCount = localStorage.getItem('muyu_count');
+  if (storedCount) {
+    count = parseInt(storedCount, 10);
+    if (counterEl) counterEl.textContent = `${count} 功德`;
+  }
+
+  // Audio Logic
+  function initAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
+      if (AudioContext) {
+        audioCtx = new AudioContext();
+      }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playSound() {
+    initAudio();
+    if (!audioCtx) return;
+
+    try {
+      const osc = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+
+      osc.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+
+      // Wood block sound synthesis
+      // High pitch dropping fast
+      const t = audioCtx.currentTime;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(800, t);
+      osc.frequency.exponentialRampToValueAtTime(100, t + 0.1);
+
+      // Short percussive envelope
+      gainNode.gain.setValueAtTime(1, t);
+      gainNode.gain.exponentialRampToValueAtTime(0.01, t + 0.1);
+
+      osc.start(t);
+      osc.stop(t + 0.15);
+    } catch (e) {
+      console.error("Audio play failed", e);
+    }
+  }
+
+  // Visual Logic
+  function spawnFloatingText(x, y) {
+    if (!floatContainer) return;
+
+    const el = document.createElement('div');
+    el.textContent = '功德 +1';
+    el.className = 'absolute text-2xl font-bold text-white float-anim font-serif';
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.style.transform = 'translate(-50%, -50%)'; // Center on coords
+
+    floatContainer.appendChild(el);
+
+    // Remove after animation
+    setTimeout(() => {
+      el.remove();
+    }, 1000);
+  }
+
+  function trigger(x, y) {
+    count++;
+    if (counterEl) counterEl.textContent = `${count} 功德`;
+    localStorage.setItem('muyu_count', count.toString());
+
+    playSound();
+
+    // Fallback coords if not provided (e.g. spacebar)
+    if (x === undefined || y === undefined) {
+      const rect = fishContainer?.getBoundingClientRect();
+      if (rect) {
+        x = rect.left + rect.width / 2;
+        y = rect.top + rect.height / 2;
+      } else {
+        x = window.innerWidth / 2;
+        y = window.innerHeight / 2;
+      }
+    }
+
+    spawnFloatingText(x, y);
+
+    // Scale animation
+    if (fishContainer) {
+      fishContainer.style.transform = 'scale(0.95)';
+      setTimeout(() => {
+        fishContainer.style.transform = 'scale(1)';
+      }, 100);
+    }
+  }
+
+  // Event Listeners
+  fishContainer?.addEventListener('click', (e) => {
+    trigger(e.clientX, e.clientY);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault(); // Prevent scrolling
+      trigger();
+    }
+  });
+
+  // Prevent double-tap zoom on mobile
+  document.addEventListener('dblclick', function(event) {
+    event.preventDefault();
+  }, { passive: false });
+</script>
