@@ -1,0 +1,163 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <div class="fixed inset-0 bg-black flex flex-col items-center justify-center select-none overflow-hidden touch-manipulation">
+    <!-- Counter -->
+    <div class="text-white/80 text-3xl font-bold mb-12 tracking-widest font-serif">
+      功德 <span id="count">0</span>
+    </div>
+
+    <!-- Wooden Fish (Muyu) SVG -->
+    <div
+      id="muyu"
+      class="relative w-64 h-64 cursor-pointer transition-transform duration-100 active:scale-95"
+      role="button"
+      aria-label="Wooden Fish"
+    >
+      <svg viewBox="0 0 1024 1024" class="w-full h-full drop-shadow-2xl" fill="#e88d45">
+        <path d="M512 64C264.6 64 64 264.6 64 512c0 247.4 200.6 448 448 448 247.4 0 448-200.6 448-448 0-247.4-200.6-448-448-448zm0 832c-212.1 0-384-171.9-384-384 0-212.1 171.9-384 384-384 212.1 0 384 171.9 384 384 0 212.1-171.9 384-384 384z" opacity="0.1"/>
+        <!-- Simplified Stylized Wooden Fish Shape -->
+        <path d="M180 500c0-150 120-280 330-280 200 0 320 120 320 280 0 150-100 250-280 250-40 0-80-10-110-30-20 20-60 40-100 40-60 0-100-40-120-80-20-40-20-100 0-140 10-20 30-30 60-40z M512 320c-150 0-240 100-240 210 0 80 40 140 120 140 40 0 80-20 100-40 10-10 20-10 30 0 20 20 60 40 110 40 120 0 200-80 200-180 0-100-80-170-220-170z" fill="#D2691E"/>
+        <path d="M510 600c-50 0-150 10-150 10s20-80 150-80 150 80 150 80-100-10-150-10z" fill="#3E2723"/>
+        <circle cx="280" cy="480" r="15" fill="#3E2723"/>
+        <circle cx="740" cy="480" r="15" fill="#3E2723"/>
+        <path d="M830 500c20 0 40 20 40 40s-20 40-40 40H750c-20 0-40-20-40-40s20-40 40-40h80z" fill="#D2691E"/>
+      </svg>
+
+      <!-- Click Ripple/Glow effect container (optional) -->
+      <div id="ripple-container" class="absolute inset-0 pointer-events-none"></div>
+    </div>
+
+    <!-- Floating Text Container -->
+    <div id="floating-text-container" class="fixed inset-0 pointer-events-none overflow-hidden"></div>
+
+    <div class="fixed bottom-8 text-white/30 text-sm">
+      按下空格或点击积攒功德
+    </div>
+  </div>
+</Layout>
+
+<script>
+  // State
+  let count = parseInt(localStorage.getItem('muyu_count') || '0');
+  const countEl = document.getElementById('count');
+  const muyuEl = document.getElementById('muyu');
+  const textContainer = document.getElementById('floating-text-container');
+
+  if (countEl) countEl.innerText = count.toString();
+
+  // Audio Context
+  let audioCtx;
+
+  function initAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContext();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playSound() {
+    initAudio();
+    if (!audioCtx) return;
+
+    const t = audioCtx.currentTime;
+
+    // Oscillator (Source)
+    const osc = audioCtx.createOscillator();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(800, t);
+    osc.frequency.exponentialRampToValueAtTime(100, t + 0.1);
+
+    // Filter (Timbre)
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(3000, t);
+    filter.frequency.exponentialRampToValueAtTime(100, t + 0.15);
+
+    // Gain (Envelope)
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.5, t);
+    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.15);
+
+    // Connections
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start(t);
+    osc.stop(t + 0.2);
+  }
+
+  function spawnFloatingText(x, y) {
+    if (!textContainer) return;
+
+    const el = document.createElement('div');
+    el.innerText = '功德 +1';
+    el.className = 'absolute text-white font-bold text-xl select-none transition-all duration-700 ease-out';
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.style.transform = 'translate(-50%, -50%)';
+    el.style.opacity = '1';
+
+    textContainer.appendChild(el);
+
+    // Animation
+    requestAnimationFrame(() => {
+      el.style.top = `${y - 100}px`;
+      el.style.opacity = '0';
+    });
+
+    // Cleanup
+    setTimeout(() => {
+      el.remove();
+    }, 700);
+  }
+
+  function hit(event) {
+    count++;
+    if (countEl) countEl.innerText = count.toString();
+    localStorage.setItem('muyu_count', count.toString());
+
+    playSound();
+
+    // Visuals
+    if (muyuEl) {
+      muyuEl.style.transform = 'scale(0.95)';
+      setTimeout(() => {
+        muyuEl.style.transform = 'scale(1)';
+      }, 50);
+    }
+
+    // Determine position for floating text
+    const rect = muyuEl.getBoundingClientRect();
+    const randomX = (Math.random() - 0.5) * 40;
+    const x = rect.left + rect.width / 2 + randomX;
+    const y = rect.top;
+
+    spawnFloatingText(x, y);
+  }
+
+  // Event Listeners
+  if (muyuEl) {
+    muyuEl.addEventListener('click', (e) => {
+      hit(e);
+    });
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault(); // Prevent scrolling
+      hit();
+    }
+  });
+
+</script>
+
+<style>
+  /* Custom keyframe if needed, though transitions cover most */
+</style>
