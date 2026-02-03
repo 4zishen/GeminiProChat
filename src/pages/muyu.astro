@@ -1,0 +1,150 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <div class="h-screen w-full flex flex-col items-center justify-center overflow-hidden relative select-none" id="muyu-container">
+    <div class="absolute top-20 text-center">
+      <div class="text-5xl font-bold mb-2">功德</div>
+      <div class="text-3xl font-mono" id="count-display">0</div>
+    </div>
+
+    <div class="relative cursor-pointer transition-transform duration-100 active:scale-95" id="fish-btn">
+      <svg width="240" height="240" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg">
+        <path d="M512 64C264.6 64 64 264.6 64 512s200.6 448 448 448 448-200.6 448-448S759.4 64 512 64z m0 820c-205.4 0-372-166.6-372-372s166.6-372 372-372 372 166.6 372 372-166.6 372-372 372z" fill="#D35400" fill-opacity="0.9"/>
+        <path d="M512 140c-205.4 0-372 166.6-372 372 0 88 30.6 168.8 81.6 233.2l-20.2 20.2c-56.8-70.4-91.4-159.2-91.4-253.4 0-225.4 182.6-408 408-408s408 182.6 408 408c0 94.2-34.6 183-91.4 253.4l-20.2-20.2c51-64.4 81.6-145.2 81.6-233.2 0-205.4-166.6-372-372-372z" fill="#E67E22"/>
+        <path d="M280 512h464v60H280z" fill="#000000" fill-opacity="0.3"/>
+        <circle cx="350" cy="450" r="30" fill="#000000" fill-opacity="0.3"/>
+        <circle cx="674" cy="450" r="30" fill="#000000" fill-opacity="0.3"/>
+      </svg>
+    </div>
+
+    <div class="absolute bottom-20 text-sm opacity-50">
+      按下空格键或点击木鱼积攒功德
+    </div>
+  </div>
+</Layout>
+
+<script>
+  let count = 0;
+  const countDisplay = document.getElementById('count-display');
+  const container = document.getElementById('muyu-container');
+  const fishBtn = document.getElementById('fish-btn');
+
+  // Initialize Audio Context
+  let audioCtx: AudioContext | null = null;
+
+  function initAudio() {
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
+      if (AudioContext) {
+        audioCtx = new AudioContext();
+      }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playSound() {
+    initAudio();
+    if (!audioCtx) return;
+
+    const oscillator = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+
+    oscillator.type = 'sine';
+    // Frequency drops slightly to simulate thud
+    oscillator.frequency.setValueAtTime(800, audioCtx.currentTime);
+    oscillator.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.1);
+
+    gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+
+    oscillator.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    oscillator.start();
+    oscillator.stop(audioCtx.currentTime + 0.1);
+  }
+
+  function updateCount() {
+    count++;
+    if (countDisplay) countDisplay.textContent = count.toString();
+    localStorage.setItem('muyu_count', count.toString());
+  }
+
+  function spawnText() {
+    if (!container) return;
+    const text = document.createElement('div');
+    text.textContent = '功德 +1';
+    text.className = 'absolute text-xl font-bold text-yellow-600 dark:text-yellow-400 pointer-events-none select-none';
+
+    // Randomize position slightly around center
+    const rect = fishBtn?.getBoundingClientRect();
+    if (rect) {
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top; // Start from top of fish
+        const randomX = (Math.random() - 0.5) * 50;
+        text.style.left = `${centerX + randomX}px`;
+        text.style.top = `${centerY}px`;
+        text.style.transform = 'translate(-50%, -100%)'; // Center horizontally
+    }
+
+    // Animation
+    text.style.transition = 'all 1s ease-out';
+    text.style.opacity = '1';
+
+    container.appendChild(text);
+
+    // Trigger animation
+    requestAnimationFrame(() => {
+      text.style.transform = 'translate(-50%, -250%)'; // Move up
+      text.style.opacity = '0';
+    });
+
+    setTimeout(() => {
+      text.remove();
+    }, 1000);
+  }
+
+  function handleTap() {
+    playSound();
+    updateCount();
+    spawnText();
+
+    // Scale animation handled by CSS active class for click, but for spacebar we might need manual class toggle
+    if (fishBtn) {
+        fishBtn.classList.add('scale-95');
+        setTimeout(() => fishBtn.classList.remove('scale-95'), 100);
+    }
+  }
+
+  // Load initial count
+  const storedCount = localStorage.getItem('muyu_count');
+  if (storedCount) {
+    count = parseInt(storedCount, 10);
+    if (countDisplay) countDisplay.textContent = count.toString();
+  }
+
+  // Event Listeners
+  if (fishBtn) {
+    fishBtn.addEventListener('mousedown', () => {
+        // Sound and logic on click
+        handleTap();
+    });
+    // Prevent default touch actions to avoid scrolling/zooming while tapping fast
+    fishBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        handleTap();
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault(); // Prevent scrolling
+      handleTap();
+    }
+  });
+
+</script>
