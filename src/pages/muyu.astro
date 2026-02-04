@@ -1,0 +1,199 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="電子木魚">
+  <main class="h-screen flex flex-col items-center justify-center select-none overflow-hidden touch-manipulation">
+    <!-- Counter Display -->
+    <div class="text-center mb-12">
+      <h1 class="text-5xl font-bold mb-4">電子木魚</h1>
+      <div class="text-3xl text-gray-500 font-mono" id="count-display">功德: 0</div>
+    </div>
+
+    <!-- Wooden Fish Container -->
+    <div class="relative group" id="fish-container">
+      <!-- Wooden Fish SVG -->
+      <svg
+        width="200"
+        height="200"
+        viewBox="0 0 100 100"
+        class="cursor-pointer transition-transform duration-100 ease-in-out active:scale-95"
+        id="fish-svg"
+      >
+        <!-- Drop shadow filter -->
+        <defs>
+          <filter id="drop-shadow" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur in="SourceAlpha" stdDeviation="2"/>
+            <feOffset dx="2" dy="2" result="offsetblur"/>
+            <feComponentTransfer>
+              <feFuncA type="linear" slope="0.3"/>
+            </feComponentTransfer>
+            <feMerge>
+              <feMergeNode/>
+              <feMergeNode in="SourceGraphic"/>
+            </feMerge>
+          </filter>
+        </defs>
+
+        <!-- Handle -->
+        <path d="M15 50 L30 50" stroke="#8B4513" stroke-width="8" stroke-linecap="round" />
+
+        <!-- Main Body -->
+        <path
+          d="M30,50 Q30,20 60,20 Q90,20 90,50 Q90,80 60,80 Q30,80 30,50 Z"
+          fill="#D2691E"
+          stroke="#8B4513"
+          stroke-width="3"
+          filter="url(#drop-shadow)"
+        />
+
+        <!-- The "Eye" / Scale detail -->
+        <circle cx="75" cy="40" r="3" fill="#3E2723" opacity="0.6" />
+
+        <!-- The "Mouth" slit -->
+        <path d="M60 50 L90 50" stroke="#3E2723" stroke-width="2" stroke-linecap="round" />
+        <path d="M85 50 Q75 50 70 65" stroke="#3E2723" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.5" />
+      </svg>
+
+      <!-- Floating Text Container (elements added via JS) -->
+      <div id="floating-text-area" class="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full pointer-events-none"></div>
+    </div>
+
+    <p class="mt-12 text-gray-400 text-sm">點擊或按空格鍵累積功德</p>
+  </main>
+</Layout>
+
+<script>
+  // Game State
+  let count = 0;
+  const STORAGE_KEY = 'muyu_count';
+
+  // DOM Elements
+  const countDisplay = document.getElementById('count-display');
+  const fishSvg = document.getElementById('fish-svg');
+  const floatingTextArea = document.getElementById('floating-text-area');
+
+  // Audio Context
+  let audioCtx;
+
+  // Initialize
+  function init() {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      count = parseInt(saved, 10);
+    }
+    updateDisplay();
+
+    // Event Listeners
+    if (fishSvg) {
+      fishSvg.addEventListener('mousedown', handleInteraction);
+      fishSvg.addEventListener('touchstart', (e) => {
+        e.preventDefault(); // Prevent double firing on some devices
+        handleInteraction();
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault(); // Prevent scrolling
+        handleInteraction();
+        // Visual feedback for keyboard
+        fishSvg.classList.add('scale-95');
+        setTimeout(() => fishSvg.classList.remove('scale-95'), 100);
+      }
+    });
+  }
+
+  function updateDisplay() {
+    if (countDisplay) {
+      countDisplay.textContent = `功德: ${count}`;
+    }
+  }
+
+  function save() {
+    localStorage.setItem(STORAGE_KEY, count.toString());
+  }
+
+  function playSound() {
+    // Initialize AudioContext on first user interaction
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) {
+        audioCtx = new AudioContext();
+      }
+    }
+
+    if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+
+    const t = audioCtx.currentTime;
+
+    // Oscillator (Tone)
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    // Pitch envelope: Drop from 800Hz to 300Hz quickly (simulating the thud)
+    osc.frequency.setValueAtTime(800, t);
+    osc.frequency.exponentialRampToValueAtTime(300, t + 0.1);
+
+    // Gain (Volume Envelope)
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(1, t);
+    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.15);
+
+    // Connect
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    // Play
+    osc.start(t);
+    osc.stop(t + 0.15);
+  }
+
+  function spawnFloatingText() {
+    if (!floatingTextArea) return;
+
+    const el = document.createElement('div');
+    el.textContent = '功德 +1';
+    el.className = 'absolute top-0 left-1/2 -translate-x-1/2 text-xl font-bold text-white pointer-events-none animate-float-up opacity-0';
+    // Use inline style for random horizontal drift if desired, but simple is fine
+    floatingTextArea.appendChild(el);
+
+    // Remove after animation
+    el.addEventListener('animationend', () => {
+      el.remove();
+    });
+  }
+
+  function handleInteraction() {
+    count++;
+    updateDisplay();
+    save();
+    playSound();
+    spawnFloatingText();
+  }
+
+  // Start
+  init();
+</script>
+
+<style>
+  /* Define custom animation for floating text */
+  @keyframes float-up {
+    0% {
+      transform: translate(-50%, 0);
+      opacity: 1;
+      color: #D2691E;
+    }
+    100% {
+      transform: translate(-50%, -100px);
+      opacity: 0;
+      color: #8B4513;
+    }
+  }
+
+  .animate-float-up {
+    animation: float-up 0.8s ease-out forwards;
+  }
+</style>
