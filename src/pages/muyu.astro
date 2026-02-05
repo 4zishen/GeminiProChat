@@ -1,0 +1,174 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="电子木鱼">
+  <div class="fixed inset-0 w-full h-full flex flex-col items-center justify-center select-none overflow-hidden bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-100">
+
+    <div class="absolute top-20 flex flex-col items-center z-10">
+      <span id="counter" class="text-6xl font-bold font-mono transition-all">0</span>
+      <span class="text-lg opacity-60 mt-2">功德</span>
+    </div>
+
+    <div id="muyu-container" class="relative cursor-pointer touch-manipulation transition-transform duration-75 ease-in-out active:scale-95 p-4 rounded-full hover:bg-black/5 dark:hover:bg-white/5">
+      <svg width="240" height="240" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg">
+        <!-- Main Body -->
+        <path d="M512 85.333c-235.648 0-426.667 191.019-426.667 426.667s191.019 426.667 426.667 426.667 426.667-191.019 426.667-426.667-191.019-426.667-426.667-426.667z" fill="#D97706" />
+        <path d="M512 128c-212.075 0-384 171.925-384 384s171.925 384 384 384 384-171.925 384-384-171.925-384-384-384z" fill="#B45309" />
+
+        <!-- Details / Sound Hole simulation -->
+        <path d="M800 512c0 26.51-21.49 48-48 48H272c-26.51 0-48-21.49-48-48s21.49-48 48-48h480c26.51 0 48 21.49 48 48z" fill="#3E1F05" opacity="0.8"/>
+
+        <!-- Highlight -->
+        <path d="M300 300a200 200 0 0 1 200-50" stroke="#FCD34D" stroke-width="20" stroke-linecap="round" fill="none" opacity="0.4"/>
+      </svg>
+    </div>
+
+    <div class="absolute bottom-10 text-sm opacity-50">
+      点击屏幕或按下空格键
+    </div>
+
+    <!-- Container for floating text -->
+    <div id="effect-container" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+  </div>
+</Layout>
+
+<style>
+  :global(.merit-float) {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: inherit;
+    animation: floatUp 1s cubic-bezier(0, 0, 0.2, 1) forwards;
+    white-space: nowrap;
+  }
+
+  @keyframes floatUp {
+    0% {
+      opacity: 1;
+      transform: translate(-50%, -100px) scale(0.8);
+    }
+    50% {
+        opacity: 0.8;
+        transform: translate(-50%, -180px) scale(1.2);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -250px) scale(1);
+    }
+  }
+</style>
+
+<script>
+  let count = 0;
+  const counterEl = document.getElementById('counter');
+  const container = document.getElementById('muyu-container');
+  const effectContainer = document.getElementById('effect-container');
+
+  // Audio Context
+  let audioCtx = null;
+
+  // Initialize persistence
+  const storedCount = localStorage.getItem('muyu_count');
+  if (storedCount) {
+    count = parseInt(storedCount, 10);
+    if (counterEl) counterEl.textContent = count.toString();
+  }
+
+  function initAudio() {
+    if (!audioCtx) {
+      const AudioContextClass = window.AudioContext || window['webkitAudioContext'];
+      if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+      }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playSound() {
+    initAudio();
+    if (!audioCtx) return;
+
+    const t = audioCtx.currentTime;
+
+    // Create oscillator
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(800, t);
+    osc.frequency.exponentialRampToValueAtTime(400, t + 0.1);
+
+    // Create gain (envelope)
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(1, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.01, t + 0.15);
+
+    // Filter to make it sound more "wooden" (Lowpass)
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1200, t);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start(t);
+    osc.stop(t + 0.2);
+  }
+
+  function trigger() {
+    // Increment
+    count++;
+    if (counterEl) counterEl.textContent = count.toString();
+    localStorage.setItem('muyu_count', count.toString());
+
+    // Audio
+    playSound();
+
+    // Visual Animation on Fish
+    if (container) {
+      container.style.transform = 'scale(0.95)';
+      setTimeout(() => {
+        container.style.transform = 'scale(1)';
+      }, 50);
+    }
+
+    // Floating Text
+    showMerit();
+  }
+
+  function showMerit() {
+    if (!effectContainer) return;
+
+    const el = document.createElement('div');
+    el.textContent = '功德 +1';
+    el.className = 'merit-float';
+
+    effectContainer.appendChild(el);
+
+    // Remove after animation
+    setTimeout(() => {
+      el.remove();
+    }, 1000);
+  }
+
+  // Event Listeners
+  if (container) {
+    container.addEventListener('click', (e) => {
+        e.preventDefault();
+        trigger();
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+        e.preventDefault(); // Prevent scrolling
+        trigger();
+    }
+  });
+</script>
