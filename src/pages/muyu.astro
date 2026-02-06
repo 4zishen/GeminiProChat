@@ -1,0 +1,136 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Electronic Wooden Fish">
+  <div class="fixed inset-0 flex flex-col items-center justify-center select-none touch-manipulation bg-[#212129]">
+    <!-- Counter -->
+    <div class="text-white text-6xl font-mono mb-16" id="counter">0</div>
+
+    <!-- Fish Container -->
+    <div class="relative cursor-pointer transition-transform duration-100 ease-in-out active:scale-95" id="fish-btn">
+      <!-- Wooden Fish SVG -->
+      <svg width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Main Body -->
+        <path d="M100 180C144.183 180 180 144.183 180 100C180 55.8172 144.183 20 100 20C55.8172 20 20 55.8172 20 100C20 144.183 55.8172 180 100 180Z" fill="#D97706"/>
+        <!-- Shine/Highlight -->
+        <path d="M60 60C70 50 90 40 110 45" stroke="#F59E0B" stroke-width="5" stroke-linecap="round" stroke-opacity="0.5"/>
+        <!-- Slit/Mouth -->
+        <path d="M40 100 H160" stroke="#78350F" stroke-width="8" stroke-linecap="round"/>
+        <!-- Detail -->
+        <circle cx="100" cy="100" r="10" fill="#78350F" fill-opacity="0.5"/>
+      </svg>
+    </div>
+
+    <div class="mt-12 text-gray-500 text-sm">
+      Tap to accumulate merit (功德)
+    </div>
+  </div>
+</Layout>
+
+<script>
+  let count = 0;
+  const counterEl = document.getElementById('counter');
+  const fishBtn = document.getElementById('fish-btn');
+
+  // Load from storage
+  const saved = localStorage.getItem('muyu-count');
+  if (saved) {
+    count = parseInt(saved, 10);
+    if (counterEl) counterEl.textContent = count.toString();
+  }
+
+  // Audio Context
+  let audioCtx: AudioContext | null = null;
+
+  function initAudio() {
+    if (!audioCtx) {
+      // Use string property access for compatibility as per memory guidelines
+      const AudioContextClass = window.AudioContext || (window as any)['webkitAudioContext'];
+      if (AudioContextClass) {
+        audioCtx = new AudioContextClass();
+      }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playWoodSound() {
+    if (!audioCtx) return;
+
+    const t = audioCtx.currentTime;
+
+    // Oscillator for the tone
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(800, t);
+    osc.frequency.exponentialRampToValueAtTime(400, t + 0.1);
+
+    // Gain for envelope (percussive)
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(1, t + 0.01); // Attack
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15); // Decay
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    osc.start(t);
+    osc.stop(t + 0.15);
+  }
+
+  function createFloatingText(x: number, y: number) {
+    const el = document.createElement('div');
+    el.textContent = '功德 +1';
+    el.className = 'fixed text-white font-bold text-xl pointer-events-none select-none z-50 animate-float-up';
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    document.body.appendChild(el);
+
+    // Animation handled by CSS class, but we need to remove it after
+    setTimeout(() => {
+      el.remove();
+    }, 1000);
+  }
+
+  if (fishBtn) {
+    fishBtn.addEventListener('pointerdown', (e) => {
+      // Init audio on first interaction
+      initAudio();
+      playWoodSound();
+
+      // Logic
+      count++;
+      if (counterEl) counterEl.textContent = count.toString();
+      localStorage.setItem('muyu-count', count.toString());
+
+      // Floating text
+      // Get position relative to viewport
+      const rect = fishBtn.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top;
+
+      // Slight random offset
+      const randomX = (Math.random() - 0.5) * 40;
+      createFloatingText(centerX + randomX, centerY - 20);
+    });
+  }
+</script>
+
+<style is:global>
+  @keyframes float-up {
+    0% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-50px) scale(1.2);
+    }
+  }
+
+  .animate-float-up {
+    animation: float-up 0.8s ease-out forwards;
+  }
+</style>
